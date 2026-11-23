@@ -157,16 +157,9 @@ export default async function LoginPage({
           <p className="mt-4 text-lg font-semibold tracking-tight">{APP_NAME}</p>
 
           <h1 className="mt-14 text-4xl leading-tight font-semibold tracking-tight text-balance">
-            {t("ยื่นคำขอบริการ IT", "ຍື່ນຄຳຂໍບໍລິການ IT", "Submit IT service requests")}{" "}
-            <span className="bg-linear-to-r from-indigo-300 to-violet-300 bg-clip-text text-transparent">
-              {/* Break only at spaces, so a Lao word is never split across two lines. */}
-              {t("ง่าย รวดเร็ว โปร่งใส", "ງ່າຍ ວ່ອງໄວ ໂປ່ງໃສ", "simple, fast, transparent")
-                .split(" ")
-                .map((word, index) => (
-                  <span key={index} className="whitespace-nowrap">
-                    {word}{" "}
-                  </span>
-                ))}
+            {t("ยื่นคำขอบริการ IT", "ຍື່ນຄຳຂໍບໍລິການ IT", "Submit IT")}{" "}
+            <span className="bg-linear-to-r from-indigo-300 to-violet-300 bg-clip-text whitespace-nowrap text-transparent">
+              Service Request
             </span>
           </h1>
           <p className="mt-4 text-slate-300">
