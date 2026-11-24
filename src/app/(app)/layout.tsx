@@ -27,6 +27,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (isManager(user)) {
     items.push({ href: "/approvals", label: t("รออนุมัติ", "ລໍຖ້າອະນຸມັດ", "Approvals"), icon: "approvals", badge: pendingApprovals });
   }
+  // The request workflow from filing to completion: for everyone, below their own tasks and approvals.
+  items.push({ href: "/workflow", label: "Workflow", icon: "workflow" });
   if (canManageSystem(user)) {
     items.push({ href: "/admin", label: t("จัดการระบบ", "ຈັດການລະບົບ", "System management"), icon: "settings" });
     items.push({ href: "/reports", label: t("รายงาน", "ລາຍງານ", "Reports"), icon: "reports" });

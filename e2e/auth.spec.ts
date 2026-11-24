@@ -16,10 +16,10 @@ test.describe("sign-in", () => {
   });
 
   const menus = [
-    { who: "admin", sees: ["Overview", "All requests", "My tasks", "System management", "Reports"], notSees: ["Approvals"] },
-    { who: "it", sees: ["Overview", "All requests", "My tasks"], notSees: ["System management", "Reports"] },
-    { who: "manager", sees: ["Overview", "My requests", "Approvals", "System management", "Reports"], notSees: ["My tasks"] },
-    { who: "employee", sees: ["Overview", "My requests"], notSees: ["System management", "Reports", "Approvals", "My tasks"] },
+    { who: "admin", sees: ["Overview", "All requests", "My tasks", "Workflow", "System management", "Reports"], notSees: ["Approvals"] },
+    { who: "it", sees: ["Overview", "All requests", "My tasks", "Workflow"], notSees: ["System management", "Reports"] },
+    { who: "manager", sees: ["Overview", "My requests", "Approvals", "Workflow", "System management", "Reports"], notSees: ["My tasks"] },
+    { who: "employee", sees: ["Overview", "My requests", "Workflow"], notSees: ["System management", "Reports", "Approvals", "My tasks"] },
   ] as const;
 
   for (const { who, sees, notSees } of menus) {

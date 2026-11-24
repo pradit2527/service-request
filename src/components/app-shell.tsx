@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   UserCog,
+  Workflow,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -27,7 +28,7 @@ import { Logo } from "./logo";
 export type NavItem = {
   href: string;
   label: string;
-  icon: "dashboard" | "requests" | "tasks" | "approvals" | "settings" | "reports";
+  icon: "dashboard" | "requests" | "tasks" | "approvals" | "workflow" | "settings" | "reports";
   badge?: number;
 };
 
@@ -36,6 +37,7 @@ const ICONS: Record<NavItem["icon"], LucideIcon> = {
   requests: ListChecks,
   tasks: ClipboardCheck,
   approvals: ShieldCheck,
+  workflow: Workflow,
   settings: Settings,
   reports: BarChart3,
 };

@@ -283,6 +283,19 @@ export async function getStaffDashboard() {
   return { counts: toStatusCounts(grouped), unassigned };
 }
 
+/**
+ * How many requests sit in each status, for the workflow page. It counts the same requests the request list shows
+ * this viewer (IT staff: all of them; anyone else: the ones they filed or were asked to approve), so each number
+ * matches the list it links to.
+ */
+export async function getWorkflowCounts(viewer: Viewer) {
+  const where: Prisma.ServiceRequestWhereInput = isStaff(viewer)
+    ? { deletedAt: null }
+    : { deletedAt: null, OR: [{ requesterId: viewer.id }, { approverId: viewer.id }] };
+  const grouped = await db.serviceRequest.groupBy({ by: ["status"], where, _count: { _all: true } });
+  return toStatusCounts(grouped);
+}
+
 /** How many days of requests filed per day the home page charts (twice the period it compares). */
 export const INSIGHT_DAYS = 28;
 

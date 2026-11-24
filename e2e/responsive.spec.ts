@@ -13,6 +13,7 @@ const PAGES = [
   "/requests",
   "/requests/new",
   "/my-tasks",
+  "/workflow",
   "/profile",
   "/kb",
   "/admin/users",
