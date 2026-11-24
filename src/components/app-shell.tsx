@@ -77,7 +77,10 @@ function SidebarContent({
 
       <Link href="/" onClick={onNavigate} className="relative block px-5 pt-6 pb-5" aria-label={t(`${APP_NAME} หน้าแรก`, `${APP_NAME} ໜ້າຫຼັກ`, `${APP_NAME} home`)}>
         <Logo size="md" />
-        <p className="mt-3.5 text-base leading-tight font-semibold tracking-tight text-white">{APP_NAME}</p>
+        {/* One line: at 15px the full name fits the 248px the sidebar leaves it, so "(SRM)" never drops to a line of its own. */}
+        <p className="mt-3.5 truncate text-[15px] leading-tight font-semibold tracking-tight whitespace-nowrap text-white" title={APP_NAME}>
+          {APP_NAME}
+        </p>
         <p className="mt-0.5 text-xs text-slate-400">{t(APP_TAGLINE)}</p>
       </Link>
 

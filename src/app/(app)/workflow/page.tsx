@@ -199,9 +199,8 @@ export default async function WorkflowPage() {
             ))}
           </ul>
         </div>
-        <div className="p-3 sm:p-4">
-          <WorkflowDiagram counts={counts} />
-        </div>
+        {/* Edge to edge: the lanes run the full width of the card. */}
+        <WorkflowDiagram counts={counts} />
         <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
           {t(
             "แผนภาพแสดงเส้นทางที่ใช้บ่อย ทีม IT ไม่อนุมัติได้จากหลายสถานะ และผู้ขอยกเลิกได้ก่อน IT เริ่มทำ ดูการเปลี่ยนสถานะทุกแบบในตารางด้านล่าง",
