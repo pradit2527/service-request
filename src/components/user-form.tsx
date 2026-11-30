@@ -16,6 +16,7 @@ export type UserFormInitial = {
   department: string;
   phone: string;
   isActive: boolean;
+  canCloseRequests: boolean;
 };
 
 /**
@@ -62,6 +63,7 @@ export function UserForm({
         <>
           <input type="hidden" name="role" value={initial.role} />
           {initial.isActive && <input type="hidden" name="isActive" value="on" />}
+          {initial.canCloseRequests && <input type="hidden" name="canCloseRequests" value="on" />}
         </>
       )}
 
@@ -206,6 +208,26 @@ export function UserForm({
             </label>
           </div>
         )}
+
+        <div className="sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name={roleLocked ? undefined : "canCloseRequests"}
+              defaultChecked={initial?.canCloseRequests}
+              disabled={roleLocked}
+              className={checkbox}
+            />
+            {t("ปิดงานได้ (เปลี่ยนคำขอเป็นเสร็จสิ้น)", "ປິດວຽກໄດ້ (ປ່ຽນຄຳຂໍເປັນສຳເລັດ)", "Can close requests (mark them completed)")}
+          </label>
+          <p className={helpTextClass}>
+            {t(
+              "หลังหัวหน้างานอนุมัติและทีม IT ดำเนินการแล้ว เฉพาะผู้ที่ติ๊กช่องนี้เท่านั้นที่ปิดงานได้ ไม่ว่ามีสิทธิ์ใด",
+              "ຫຼັງຈາກຫົວໜ້າອະນຸມັດ ແລະ ທີມ IT ດຳເນີນການແລ້ວ ສະເພາະຜູ້ທີ່ໝາຍຊ່ອງນີ້ເທົ່ານັ້ນທີ່ປິດວຽກໄດ້ ບໍ່ວ່າຈະມີສິດໃດ",
+              "After the manager has approved and the IT team has done the work, only people with this ticked can close the request, whatever their role.",
+            )}
+          </p>
+        </div>
       </div>
 
       {state?.error && (

@@ -27,7 +27,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
 
   const user = await db.user.findUnique({
     where: { id },
-    select: { id: true, email: true, name: true, role: true, department: true, phone: true, isActive: true },
+    select: { id: true, email: true, name: true, role: true, department: true, phone: true, isActive: true, canCloseRequests: true },
   });
   if (!user) notFound();
 

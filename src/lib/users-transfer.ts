@@ -1,7 +1,8 @@
 // Moving the list of people from one installation to another (prisma/export-users.ts, prisma/import-users.ts): what goes
 // into the file, how a file is read back, and which people an import creates. Pure module, so it is unit-testable.
 //
-// An export holds only who a person is: email, name, department, phone, role, active or not. Never a password, a Google
+// An export holds only who a person is: email, name, department, phone, role, active or not, and whether they may close
+// requests (a file written before that existed has no such field, which reads as "may not"). Never a password, a Google
 // link or a sign-in counter. The people an import creates have no password until an administrator or the person sets
 // one, unless the file was edited by hand to give a new person a `temporaryPassword`: the import stores only its hash
 // and makes the person choose their own at the first sign-in. That field is never written by an export.
@@ -23,6 +24,7 @@ export type TransferUser = {
   phone: string | null;
   role: Role;
   isActive: boolean;
+  canCloseRequests: boolean;
   /** Only ever typed into a file by hand, for someone the import is about to create. */
   temporaryPassword?: string;
 };
@@ -34,6 +36,10 @@ const userSchema = z.object({
   phone: phoneField(t).nullish().transform((value) => value || null),
   role: z.custom<Role>((value) => isRole(value), { error: `role must be one of ${ROLES.join(", ")}` }),
   isActive: z.boolean({ error: "isActive must be true or false" }),
+  canCloseRequests: z
+    .boolean({ error: "canCloseRequests must be true or false" })
+    .nullish()
+    .transform((value) => value ?? false),
   temporaryPassword: passwordField(t).nullish().transform((value) => value ?? undefined),
 });
 
@@ -47,6 +53,7 @@ export function buildTransferFile(users: readonly TransferUser[], now: Date): st
       phone: user.phone,
       role: user.role,
       isActive: user.isActive,
+      canCloseRequests: user.canCloseRequests,
     }))
     .sort((a, b) => (a.email < b.email ? -1 : a.email > b.email ? 1 : 0));
   return `${JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now.toISOString(), users: people }, null, 2)}\n`;

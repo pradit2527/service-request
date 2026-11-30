@@ -13,8 +13,9 @@ import {
 /**
  * `actingFor` lists the managers who are away and have named this person to approve in their place right now
  * (see delegation-rules.ts). It is loaded with the user on every request, so a stand-in ends the moment the period does.
+ * `canClose` says this person may mark a request as completed (see canCloseRequests).
  */
-export type Viewer = { id: string; role: Role; actingFor?: readonly string[] };
+export type Viewer = { id: string; role: Role; actingFor?: readonly string[]; canClose?: boolean };
 export type RequestRef = { requesterId: string; status: RequestStatus; approverId?: string | null };
 
 export function isStaff(viewer: Viewer): boolean {
@@ -141,11 +142,28 @@ export function canEditRequest(viewer: Viewer, request: { deletedAt: Date | null
 }
 
 /**
+ * Closing a request (marking it completed) is given to named people in system management, not to a role: an IT staff
+ * member or an administrator without it can do the work but not close it, and a manager with it can close.
+ */
+export function canCloseRequests(viewer: Viewer): boolean {
+  return viewer.canClose === true;
+}
+
+/** True when the request is at a point where it could be completed, whoever is looking at it. */
+export function isReadyToClose(status: RequestStatus): boolean {
+  return staffNextStatuses(status).includes("COMPLETED");
+}
+
+/**
  * Statuses this viewer may move the request to.
  * Separation of duties: IT staff cannot approve or reject their own request (admins can).
+ * Completing is only for the people who may close requests; someone outside the IT team who may close gets that one
+ * move and nothing else.
  */
 export function allowedStatusChanges(viewer: Viewer, request: RequestRef): RequestStatus[] {
-  if (!isStaff(viewer)) return [];
+  const mayClose = canCloseRequests(viewer);
+  const next = staffNextStatuses(request.status).filter((to) => to !== "COMPLETED" || mayClose);
+  if (!isStaff(viewer)) return next.filter((to) => to === "COMPLETED");
   const own = request.requesterId === viewer.id && !isAdmin(viewer);
-  return staffNextStatuses(request.status).filter((to) => !(own && DECISION_STATUSES.includes(to)));
+  return next.filter((to) => !(own && DECISION_STATUSES.includes(to)));
 }

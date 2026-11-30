@@ -88,6 +88,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
     .safeParse({ ...rawUserFields(formData), email: formData.get("email") ?? "" });
   if (!parsed.success) return { error: checkInputMessage(t), fieldErrors: firstIssuePerField(parsed.error) };
   const { email, name, role, department, phone } = parsed.data;
+  const canCloseRequests = formData.get("canCloseRequests") === "on";
 
   // Any email address may be registered (a Gmail address too): being registered is what lets that person sign in.
   const fieldErrors: Record<string, string> = {};
@@ -100,10 +101,11 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   try {
     await db.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { email, name, role, department: department || null, phone: phone || null },
+        data: { email, name, role, department: department || null, phone: phone || null, canCloseRequests },
         select: { id: true },
       });
-      await writeAudit(tx, actor.id, { action: "USER_CREATED", entity: "USER", entityId: created.id, summary: `${email} (${role})` });
+      const summary = `${email} (${role}${canCloseRequests ? ", can close requests" : ""})`;
+      await writeAudit(tx, actor.id, { action: "USER_CREATED", entity: "USER", entityId: created.id, summary });
     });
   } catch (error) {
     // Two people registering the same address at the same moment.
@@ -129,22 +131,32 @@ export async function updateUserAdmin(_prev: ActionState, formData: FormData): P
 
   const target = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true, role: true, isActive: true, department: true, phone: true },
+    select: { id: true, email: true, name: true, role: true, isActive: true, department: true, phone: true, canCloseRequests: true },
   });
   if (!target) return { error: userNotFoundMessage(t) };
 
   const allowed = canModifyUser(actor, target, { role, isActive });
   if (!allowed.ok) return { error: refusalMessage(allowed.reason, t) };
+  // Like the role, nobody gives or takes their own right to close requests: the form shows it locked, and whatever a
+  // hand-made request says is ignored.
+  const canCloseRequests = actor.id === target.id ? target.canCloseRequests : formData.get("canCloseRequests") === "on";
 
-  const before = { name: target.name, role: target.role, isActive: target.isActive, department: target.department ?? "", phone: target.phone ?? "" };
-  const after = { name, role, isActive, department, phone };
-  const changed = changedFields(before, after, ["name", "role", "isActive", "department", "phone"] as const);
+  const before = {
+    name: target.name,
+    role: target.role,
+    isActive: target.isActive,
+    department: target.department ?? "",
+    phone: target.phone ?? "",
+    canCloseRequests: target.canCloseRequests,
+  };
+  const after = { name, role, isActive, department, phone, canCloseRequests };
+  const changed = changedFields(before, after, ["name", "role", "isActive", "department", "phone", "canCloseRequests"] as const);
 
   if (changed.length > 0) {
     await db.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { name, role, isActive, department: department || null, phone: phone || null },
+        data: { name, role, isActive, department: department || null, phone: phone || null, canCloseRequests },
       });
       await writeAudit(tx, actor.id, { action: "USER_UPDATED", entity: "USER", entityId: userId, summary: `${target.email}: ${changed.join(", ")}` });
     });

@@ -107,6 +107,8 @@ model User {
   phone       String?
   role        Role      @default(EMPLOYEE)
   isActive    Boolean   @default(true) @map("is_active")
+  // May mark a request as completed. Given to named people in system management, whatever their role.
+  canCloseRequests Boolean @default(false) @map("can_close_requests")
   lastLoginAt DateTime? @map("last_login_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")

@@ -25,7 +25,7 @@ async function main() {
   try {
     const users = await db.user.findMany({
       where: { isActive: true },
-      select: { email: true, name: true, department: true, phone: true, role: true, isActive: true },
+      select: { email: true, name: true, department: true, phone: true, role: true, isActive: true, canCloseRequests: true },
     });
     writeFileSync(file, buildTransferFile(users, new Date()), "utf8");
 

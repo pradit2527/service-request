@@ -35,9 +35,9 @@ export const ROLE_DESCRIPTION: Record<Role, Localized> = {
     "Everything an employee can do, and the only role that can approve or reject requests where the requester chose them as approver; also manages users, requests and knowledge base articles in system management (except administrator accounts)",
   ),
   IT_STAFF: l(
-    "ดูคำขอทั้งหมด เปลี่ยนสถานะ มอบหมาย ปรับระดับ SLA และเขียนบทความฐานความรู้ อนุมัติแทนหัวหน้าไม่ได้",
-    "ເບິ່ງຄຳຂໍທັງໝົດ ປ່ຽນສະຖານະ ມອບໝາຍ ປັບລະດັບ SLA ແລະ ຂຽນບົດຄວາມຖານຄວາມຮູ້ ອະນຸມັດແທນຫົວໜ້າບໍ່ໄດ້",
-    "See all requests, change status, assign, adjust the SLA tier and write knowledge base articles; cannot approve on a manager's behalf",
+    "ดูคำขอทั้งหมด เปลี่ยนสถานะ มอบหมาย ปรับระดับ SLA และเขียนบทความฐานความรู้ อนุมัติแทนหัวหน้าไม่ได้ และปิดงานได้เฉพาะคนที่ได้รับสิทธิ์ปิดงาน",
+    "ເບິ່ງຄຳຂໍທັງໝົດ ປ່ຽນສະຖານະ ມອບໝາຍ ປັບລະດັບ SLA ແລະ ຂຽນບົດຄວາມຖານຄວາມຮູ້ ອະນຸມັດແທນຫົວໜ້າບໍ່ໄດ້ ແລະ ປິດວຽກໄດ້ສະເພາະຄົນທີ່ໄດ້ຮັບສິດປິດວຽກ",
+    "See all requests, change status, assign, adjust the SLA tier and write knowledge base articles; cannot approve on a manager's behalf, and can close a request only if given the right to close requests",
   ),
   ADMIN: l(
     "ทำได้เหมือนทีม IT และจัดการระบบได้ทั้งหมด รวมถึงตั้งหรือถอดสิทธิ์ผู้ดูแลระบบ อนุมัติแทนหัวหน้าไม่ได้",

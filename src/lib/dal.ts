@@ -23,6 +23,8 @@ export type CurrentUser = {
   mustChangePassword: boolean;
   /** The managers who are away and have named this person to approve in their place right now (see permissions.ts). */
   actingFor: string[];
+  /** May mark a request as completed (see permissions.ts). Read on every request, so it applies at once. */
+  canClose: boolean;
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -42,6 +44,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       phone: true,
       mustChangePassword: true,
       passwordChangedAt: true,
+      canCloseRequests: true,
     },
   });
   // Changing a password ends every session opened before it.
@@ -68,6 +71,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     phone: row.phone,
     mustChangePassword: row.mustChangePassword,
     actingFor: standingIn.map((delegation) => delegation.managerId),
+    canClose: row.canCloseRequests,
   };
 });
 

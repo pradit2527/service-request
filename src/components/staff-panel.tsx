@@ -31,6 +31,7 @@ export function StaffPanel({
   slaTier,
   approverId,
   approvers,
+  closerNames,
 }: {
   requestId: string;
   status: RequestStatus;
@@ -41,6 +42,8 @@ export function StaffPanel({
   slaTier: SlaTier;
   approverId: string | null;
   approvers: Person[];
+  /** The request is ready to be closed but this person may not close it: the people who can. Null otherwise. */
+  closerNames: string[] | null;
 }) {
   const t = useT();
 
@@ -63,6 +66,21 @@ export function StaffPanel({
         <>
           {/* Remount when the available transitions change so the select resets to a valid option. */}
           <StatusForm key={allowedStatuses.join(",")} requestId={requestId} allowed={allowedStatuses} />
+          {closerNames && (
+            <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+              {closerNames.length > 0
+                ? t(
+                    `ผู้ที่ปิดงาน (เสร็จสิ้น) ได้: ${closerNames.join(", ")}`,
+                    `ຜູ້ທີ່ປິດວຽກ (ສຳເລັດ) ໄດ້: ${closerNames.join(", ")}`,
+                    `Only these people can close the request as completed: ${closerNames.join(", ")}`,
+                  )
+                : t(
+                    "ยังไม่มีใครได้รับสิทธิ์ปิดงาน ให้ผู้ดูแลระบบกำหนดในเมนูจัดการผู้ใช้",
+                    "ຍັງບໍ່ມີໃຜໄດ້ຮັບສິດປິດວຽກ ໃຫ້ຜູ້ດູແລລະບົບກຳນົດໃນເມນູຈັດການຜູ້ໃຊ້",
+                    "Nobody may close requests yet. An administrator sets this under user management.",
+                  )}
+            </p>
+          )}
           <hr className="border-slate-100" />
           <AssignForm key={assigneeId ?? "none"} requestId={requestId} assigneeId={assigneeId} staff={staff} currentUserId={currentUserId} />
         </>

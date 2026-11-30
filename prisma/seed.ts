@@ -34,6 +34,9 @@ const USERS: UserSeed[] = [
 ];
 
 const STAFF_KEYS = new Set(["admin", "it1", "it2"]);
+// The demo people who may close (complete) a request: an administrator and one of the IT team, so the other one shows
+// what a member of the IT team without that right sees.
+const CLOSER_KEYS = new Set(["admin", "it1"]);
 
 type Step = { status: RequestStatus; afterHours: number; actor: string; note?: string };
 
@@ -332,8 +335,8 @@ async function main() {
   for (const u of USERS) {
     const row = await db.user.upsert({
       where: { email: u.email },
-      create: { email: u.email, name: u.name, role: u.role, department: u.department, phone: u.phone },
-      update: { name: u.name, role: u.role, department: u.department, phone: u.phone, isActive: true },
+      create: { email: u.email, name: u.name, role: u.role, department: u.department, phone: u.phone, canCloseRequests: CLOSER_KEYS.has(u.key) },
+      update: { name: u.name, role: u.role, department: u.department, phone: u.phone, isActive: true, canCloseRequests: CLOSER_KEYS.has(u.key) },
       select: { id: true, name: true },
     });
     users.set(u.key, row);

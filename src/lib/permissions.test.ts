@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allowedStatusChanges,
   canCancelRequest,
+  canCloseRequests,
   canComment,
   canCreateUser,
   canDecideAsManager,
@@ -10,6 +11,7 @@ import {
   canEditRequest,
   canManageSystem,
   commentAvailability,
+  isReadyToClose,
   canModifyUser,
   canPostInternalNote,
   canSetPassword,
@@ -186,6 +188,49 @@ describe("changing status", () => {
   it("lets an admin refuse their own request", () => {
     const result = allowedStatusChanges(admin, { requesterId: admin.id, status: "SUBMITTED" });
     expect(result).toContain("REJECTED");
+  });
+});
+
+describe("closing a request", () => {
+  const working = { requesterId: employee.id, status: "IN_PROGRESS" as const };
+  const closer = (viewer: Viewer): Viewer => ({ ...viewer, canClose: true });
+
+  it("is a right of named people, not of a role", () => {
+    expect([employee, manager, staff, admin].map(canCloseRequests)).toEqual([false, false, false, false]);
+    expect([employee, manager, staff, admin].map(closer).map(canCloseRequests)).toEqual([true, true, true, true]);
+  });
+
+  it("is not offered to IT staff or an administrator who were not given it, though they still do the work", () => {
+    for (const viewer of [staff, admin]) {
+      const result = allowedStatusChanges(viewer, working);
+      expect(result).not.toContain("COMPLETED");
+      expect(result).toEqual(["NEED_INFO", "ON_HOLD"]);
+    }
+  });
+
+  it("is offered first to IT staff who were given it, with the rest of their moves", () => {
+    expect(allowedStatusChanges(closer(staff), working)).toEqual(["COMPLETED", "NEED_INFO", "ON_HOLD"]);
+    expect(allowedStatusChanges(closer(admin), working)).toEqual(["COMPLETED", "NEED_INFO", "ON_HOLD"]);
+  });
+
+  it("lets a manager who was given it close, and do nothing else to the status", () => {
+    expect(allowedStatusChanges(closer(manager), working)).toEqual(["COMPLETED"]);
+    expect(allowedStatusChanges(closer(manager), { requesterId: employee.id, status: "SUBMITTED" })).toEqual([]);
+    expect(allowedStatusChanges(manager, working)).toEqual([]);
+  });
+
+  it("only happens once the IT team is working on the request", () => {
+    for (const status of ["PENDING_APPROVAL", "SUBMITTED", "NEED_INFO", "ON_HOLD", "COMPLETED", "REJECTED", "CANCELLED"] as const) {
+      expect(isReadyToClose(status)).toBe(false);
+      expect(allowedStatusChanges(closer(staff), { requesterId: employee.id, status })).not.toContain("COMPLETED");
+      expect(allowedStatusChanges(closer(manager), { requesterId: employee.id, status })).toEqual([]);
+    }
+    expect(isReadyToClose("IN_PROGRESS")).toBe(true);
+  });
+
+  it("never lets a request be closed before the manager has approved it", () => {
+    expect(allowedStatusChanges(closer(manager), { requesterId: employee.id, status: "PENDING_APPROVAL", approverId: manager.id })).toEqual([]);
+    expect(allowedStatusChanges(closer(admin), { requesterId: employee.id, status: "PENDING_APPROVAL" })).toEqual([]);
   });
 });
 

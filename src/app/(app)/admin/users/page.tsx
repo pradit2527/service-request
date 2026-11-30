@@ -133,6 +133,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={ROLE_TONE[user.role]}>{t(ROLE_LABEL[user.role])}</Badge>
+                {user.canCloseRequests && <Badge tone="green">{t("ปิดงานได้", "ປິດວຽກໄດ້", "Can close requests")}</Badge>}
                 {!user.isActive && <Badge tone="amber">{t("ปิดการใช้งาน", "ປິດການໃຊ້ງານ", "Deactivated")}</Badge>}
                 <Link href={`/admin/users/${user.id}`} className={btnSecondary}>
                   {t("แก้ไข", "ແກ້ໄຂ", "Edit")}

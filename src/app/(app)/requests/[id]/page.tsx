@@ -6,6 +6,7 @@ import { restoreRequest } from "@/app/actions/admin-requests";
 import { Avatar } from "@/components/avatar";
 import { Badge, StatusBadge } from "@/components/badges";
 import { CancelButton } from "@/components/cancel-button";
+import { CloseRequestPanel } from "@/components/close-request-panel";
 import { CommentForm } from "@/components/comment-form";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { ManagerDecision } from "@/components/manager-decision";
@@ -22,13 +23,15 @@ import { formatDate, formatDateTime } from "@/lib/labels";
 import {
   allowedStatusChanges,
   canCancelRequest,
+  canCloseRequests,
   canDecideAsManager,
   commentAvailability,
   canPostInternalNote,
+  isReadyToClose,
   isStandingIn,
   isStaff,
 } from "@/lib/permissions";
-import { getRequestDetail, listApprovers, listAssignableStaff } from "@/lib/queries";
+import { getRequestDetail, listApprovers, listAssignableStaff, listRequestClosers } from "@/lib/queries";
 import { REQUEST_TYPE_DEFS, describeDetails } from "@/lib/request-types";
 import { SLA_TIER_DEF, formatBusinessDuration } from "@/lib/sla";
 import { getSlaCalendar } from "@/lib/sla-calendar";
@@ -61,6 +64,8 @@ export default async function RequestDetailPage({
   const [assignable, approvers] = staff
     ? await Promise.all([listAssignableStaff(), request.status === "PENDING_APPROVAL" ? listApprovers(request.requesterId) : []])
     : [[], []];
+  // An IT staff member who may not close a request that is ready for it is told who can.
+  const closers = staff && !canCloseRequests(user) && isReadyToClose(request.status) ? await listRequestClosers() : null;
   const def = REQUEST_TYPE_DEFS[request.type];
   const showCreatedBanner = created === "1" && request.requesterId === user.id;
   const approverName = request.approver?.name ?? t("หัวหน้างาน", "ຫົວໜ້າ", "the manager");
@@ -280,8 +285,11 @@ export default async function RequestDetailPage({
               slaTier={request.slaTier}
               approverId={request.approverId}
               approvers={approvers}
+              closerNames={closers?.map((closer) => closer.name) ?? null}
             />
           )}
+
+          {!staff && !request.deletedAt && allowedStatuses.includes("COMPLETED") && <CloseRequestPanel requestId={request.id} />}
 
           {!request.deletedAt && canCancelRequest(user, request) && (
             <section className={`${cardClass} p-4`}>

@@ -111,7 +111,11 @@ export const WORKFLOW_STAGES: readonly WorkflowStage[] = [
     ),
     steps: [
       l("ขอข้อมูลเพิ่มหรือพักงานรอ Vendor ได้", "ຂໍຂໍ້ມູນເພີ່ມ ຫຼື ພັກວຽກລໍ Vendor ໄດ້", "Can ask for information or hold for a vendor"),
-      l("ทำเสร็จ → เปลี่ยนเป็นเสร็จสิ้น", "ເຮັດສຳເລັດ → ປ່ຽນເປັນສຳເລັດ", "Done → mark it completed"),
+      l(
+        "ทำเสร็จ → ผู้ที่ได้รับสิทธิ์ปิดงานเปลี่ยนเป็นเสร็จสิ้น",
+        "ເຮັດສຳເລັດ → ຜູ້ທີ່ໄດ້ຮັບສິດປິດວຽກປ່ຽນເປັນສຳເລັດ",
+        "Done → someone who may close requests marks it completed",
+      ),
     ],
   },
   {

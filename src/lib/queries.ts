@@ -151,6 +151,15 @@ export function listApprovers(excludeUserId: string) {
   });
 }
 
+/** The people who may mark a request as completed, for telling the IT team who to ask. */
+export function listRequestClosers() {
+  return db.user.findMany({
+    where: { isActive: true, canCloseRequests: true },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+}
+
 /** People for the "actual user" field: name and department only, nothing else about them leaves the server. */
 export function searchPeople(terms: string[], searcherId: string) {
   return db.user.findMany({
@@ -463,7 +472,7 @@ export async function listUsersForAdmin(filters: UserListFilters) {
   const { page, pageCount, skip } = paginate(total, filters.page ?? 1, PAGE_SIZE);
   const items = await db.user.findMany({
     where,
-    select: { id: true, name: true, email: true, department: true, role: true, isActive: true, lastLoginAt: true },
+    select: { id: true, name: true, email: true, department: true, role: true, isActive: true, canCloseRequests: true, lastLoginAt: true },
     orderBy: [{ role: "desc" }, { name: "asc" }],
     skip,
     take: PAGE_SIZE,

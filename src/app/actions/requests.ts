@@ -15,6 +15,7 @@ import { formatDate } from "@/lib/labels";
 import {
   allowedStatusChanges,
   canCancelRequest,
+  canCloseRequests,
   canComment,
   canDecideAsManager,
   canPostInternalNote,
@@ -327,7 +328,7 @@ export async function addComment(_prev: ActionState, formData: FormData): Promis
 }
 
 // ---------------------------------------------------------------------------------------------
-// Status changes by IT staff
+// Status changes by IT staff, and closing by the people who may close requests
 // ---------------------------------------------------------------------------------------------
 
 function statusSchema(t: Translate) {
@@ -343,7 +344,9 @@ function statusSchema(t: Translate) {
 
 export async function changeStatus(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { t } = await getI18n();
-  const user = await requireStaff();
+  // Not only IT staff: someone outside the IT team who may close requests completes one through here too.
+  // allowedStatusChanges() below decides what each person may do, and gives everybody else nothing.
+  const user = await requireUser();
 
   const parsed = statusSchema(t).safeParse({
     requestId: formData.get("requestId") ?? "",
@@ -355,11 +358,20 @@ export async function changeStatus(_prev: ActionState, formData: FormData): Prom
 
   const request = await db.serviceRequest.findFirst({
     where: { id: requestId, deletedAt: null },
-    select: { id: true, requesterId: true, status: true, assigneeId: true, ...slaFields },
+    select: { id: true, requesterId: true, approverId: true, status: true, assigneeId: true, ...slaFields },
   });
-  if (!request) return { error: notFoundMessage(t) };
+  if (!request || !canViewRequest(user, request)) return { error: notFoundMessage(t) };
 
   if (!allowedStatusChanges(user, request).includes(to)) {
+    if (to === "COMPLETED" && !canCloseRequests(user)) {
+      return {
+        error: t(
+          "คุณไม่มีสิทธิ์ปิดงาน ให้ผู้ที่ได้รับสิทธิ์ปิดงานเป็นผู้ปิด",
+          "ທ່ານບໍ່ມີສິດປິດວຽກ ໃຫ້ຜູ້ທີ່ໄດ້ຮັບສິດປິດວຽກເປັນຜູ້ປິດ",
+          "You are not allowed to close requests. Ask someone who is",
+        ),
+      };
+    }
     return { error: t("ไม่สามารถเปลี่ยนเป็นสถานะนี้ได้", "ບໍ່ສາມາດປ່ຽນເປັນສະຖານະນີ້ໄດ້", "Cannot change to this status") };
   }
   if (NOTE_REQUIRED_STATUSES.includes(to) && !note) {
@@ -375,7 +387,8 @@ export async function changeStatus(_prev: ActionState, formData: FormData): Prom
   }
 
   const now = new Date();
-  const autoAssign = request.assigneeId === null;
+  // Only someone of the IT team becomes the assignee; a manager who closes a request does not.
+  const autoAssign = request.assigneeId === null && isStaff(user);
   const patch = slaPatchForStatusChange({
     tier: request.slaTier,
     createdAt: request.createdAt,
