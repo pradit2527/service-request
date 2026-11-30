@@ -49,7 +49,8 @@ export async function ProgressSteps({
         const lineDone = index < progress.completed - 1;
 
         return (
-          <li key={label.en} className={`relative flex flex-1 flex-col items-center text-center ${last ? "flex-none" : ""}`} aria-current={current ? "step" : undefined}>
+          // Every step has the same width, so a connector (from this step's centre to the next one's) ends exactly on the last circle.
+          <li key={label.en} className="relative flex flex-1 flex-col items-center text-center" aria-current={current ? "step" : undefined}>
             {!last && (
               <span
                 className={`absolute top-4 left-1/2 h-0.5 w-full ${lineDone ? "bg-emerald-400" : "bg-slate-200"}`}
