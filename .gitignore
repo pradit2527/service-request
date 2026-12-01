@@ -43,3 +43,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# cotester: generated cache and run log
+cotester/.cache/
+cotester/.audit.jsonl
