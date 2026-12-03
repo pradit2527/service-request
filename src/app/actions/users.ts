@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionState } from "@/lib/action-state";
 import { writeAudit } from "@/lib/audit";
@@ -9,11 +10,12 @@ import { db } from "@/lib/db";
 import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { lockedMessage } from "@/lib/login-messages";
-import { afterFailedLogin, isLocked, lockMinutesLeft } from "@/lib/login-rules";
+import { afterFailedLogin, isLocked, lockMinutesLeft, tempPasswordState } from "@/lib/login-rules";
+import { flashToast } from "@/lib/flash";
 import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
 import { notifySecurity } from "@/lib/notify";
-import { createSession, requestDevice, revokeSessions } from "@/lib/session";
+import { createSession, deleteSession, requestDevice, revokeSessions } from "@/lib/session";
 import { departmentField, passwordField, phoneField } from "@/lib/user-fields";
 
 // Role changes and user management live in admin-users.ts; this file is the signed-in user's own profile.
@@ -99,7 +101,7 @@ export async function changePassword(_prev: ActionState, formData: FormData): Pr
   const signedOut = await db.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: user.id },
-      data: { passwordHash, mustChangePassword: false, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null },
+      data: { passwordHash, mustChangePassword: false, tempPasswordExpiresAt: null, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null },
     });
     await writeAudit(tx, user.id, { action: "PASSWORD_CHANGED", entity: "USER", entityId: user.id, summary: user.email });
     return keepOthers ? 0 : revokeSessions(user.id, "password_changed", user.sessionId, tx);
@@ -139,4 +141,57 @@ export async function signOutOtherDevices(): Promise<ActionState> {
 export async function markNotificationsRead(): Promise<void> {
   const user = await requireSignedInUser();
   await db.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
+}
+
+/**
+ * The forced step after signing in with a temporary password (ATECH Auth W-11 step 4): the person sets their own
+ * password. There is no question about other devices here: every other one is signed out. The new password may not
+ * be the temporary one, which the server checks against the stored hash.
+ */
+export async function setInitialPassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { t } = await getI18n();
+  const user = await requireSignedInUser();
+  if (!user.mustChangePassword) redirect("/");
+
+  const confirm = String(formData.get("confirmPassword") ?? "");
+  const parsed = passwordField(t).safeParse(String(formData.get("newPassword") ?? ""));
+  if (!parsed.success) return { fieldErrors: { newPassword: parsed.error.issues[0].message } };
+  if (parsed.data !== confirm) {
+    return { fieldErrors: { confirmPassword: t("รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน", "ລະຫັດຜ່ານໃໝ່ທັງສອງຊ່ອງບໍ່ກົງກັນ", "The two new passwords do not match") } };
+  }
+
+  const row = await db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, mustChangePassword: true, tempPasswordExpiresAt: true } });
+  if (!row) return { error: t("ไม่พบผู้ใช้", "ບໍ່ພົບຜູ້ໃຊ້", "User not found") };
+
+  const now = new Date();
+  // The temporary password ran out while the person was on this screen: they are signed out and told why.
+  if (tempPasswordState(row, now) === "expired") {
+    await deleteSession("temp_password_expired");
+    redirect("/login?error=temp_expired");
+  }
+  if (row.passwordHash && (await verifyPassword(parsed.data, row.passwordHash))) {
+    return {
+      fieldErrors: {
+        newPassword: t(
+          "รหัสผ่านใหม่ต้องไม่เหมือนรหัสผ่านชั่วคราว",
+          "ລະຫັດຜ່ານໃໝ່ຕ້ອງບໍ່ຄືລະຫັດຜ່ານຊົ່ວຄາວ",
+          "The new password must be different from the temporary one",
+        ),
+      },
+    };
+  }
+
+  const passwordHash = await hashPassword(parsed.data);
+  const signedOut = await db.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash, mustChangePassword: false, tempPasswordExpiresAt: null, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null },
+    });
+    await writeAudit(tx, user.id, { action: "PASSWORD_CHANGED", entity: "USER", entityId: user.id, summary: user.email });
+    return revokeSessions(user.id, "password_changed", user.sessionId, tx);
+  });
+  if (!user.sessionId) await createSession(user.id);
+  await notifySecurity(user.id, "password_changed", { ...(await requestDevice()), detail: signedOut });
+  await flashToast("password_set");
+  redirect("/");
 }

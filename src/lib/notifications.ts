@@ -67,6 +67,7 @@ export function notificationText(item: NotificationData, lang: Lang): string {
 export const TOASTS = {
   login: l("เข้าระบบสำเร็จแล้ว", "ເຂົ້າລະບົບສຳເລັດແລ້ວ", "Signed in"),
   password: l("เปลี่ยนรหัสผ่านสำเร็จ", "ປ່ຽນລະຫັດຜ່ານສຳເລັດ", "Password changed"),
+  password_set: l("ตั้งรหัสผ่านใหม่แล้ว", "ຕັ້ງລະຫັດຜ່ານໃໝ່ແລ້ວ", "New password set"),
 } as const;
 export type ToastKey = keyof typeof TOASTS;
 export const TOAST_COOKIE = "sr_toast";

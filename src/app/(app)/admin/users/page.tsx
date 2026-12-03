@@ -7,6 +7,7 @@ import { PaginationNav } from "@/components/pagination-nav";
 import { requireSystemManager } from "@/lib/dal";
 import { getI18n } from "@/lib/i18n-server";
 import { ROLES, ROLE_DESCRIPTION, ROLE_LABEL, formatDateTime, formatNumber, isRole, type Role } from "@/lib/labels";
+import { tempPasswordState } from "@/lib/login-rules";
 import { listUsersForAdmin, type UserListFilters } from "@/lib/queries";
 import type { Tone } from "@/lib/status";
 import { btnPrimary, btnSecondary, cardClass, inputClass } from "@/lib/ui";
@@ -32,6 +33,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
     page: Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1),
   };
   const { items, total, page, pageCount } = await listUsersForAdmin(filters);
+  const now = new Date();
   const hasFilters = Boolean(filters.q || filters.role || filters.status);
 
   const hrefFor = (target: number) => {
@@ -135,6 +137,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                 <Badge tone={ROLE_TONE[user.role]}>{t(ROLE_LABEL[user.role])}</Badge>
                 {user.canAssignRequests && <Badge tone="blue">{t("หัวหน้าแผนก", "ຫົວໜ້າພະແນກ", "Department head")}</Badge>}
                 {user.canCloseRequests && <Badge tone="green">{t("ปิดงานได้", "ປິດວຽກໄດ້", "Can close requests")}</Badge>}
+                {tempPasswordState(user, now) === "active" && <Badge tone="amber">{t("ต้องเปลี่ยนรหัส", "ຕ້ອງປ່ຽນລະຫັດ", "Must change password")}</Badge>}
+                {tempPasswordState(user, now) === "expired" && <Badge tone="red">{t("รหัสชั่วคราวหมดอายุ", "ລະຫັດຊົ່ວຄາວໝົດອາຍຸ", "Temporary password expired")}</Badge>}
                 {!user.isActive && <Badge tone="amber">{t("ปิดการใช้งาน", "ປິດການໃຊ້ງານ", "Deactivated")}</Badge>}
                 <Link href={`/admin/users/${user.id}`} className={btnSecondary}>
                   {t("แก้ไข", "ແກ້ໄຂ", "Edit")}

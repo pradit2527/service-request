@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { databaseLabel } from "../src/lib/admin-bootstrap";
 import { hashPassword } from "../src/lib/password-hash";
+import { tempPasswordExpiry } from "../src/lib/login-rules";
+import { DEFAULT_SECURITY_POLICY } from "../src/lib/security-policy";
 import { parseTransferFile, planImport } from "../src/lib/users-transfer";
 
 try {
@@ -55,7 +57,13 @@ async function main() {
       const data = await Promise.all(
         plan.create.map(async ({ temporaryPassword, ...person }) =>
           temporaryPassword
-            ? { ...person, passwordHash: await hashPassword(temporaryPassword), mustChangePassword: true, passwordChangedAt: now }
+            ? {
+                ...person,
+                passwordHash: await hashPassword(temporaryPassword),
+                mustChangePassword: true,
+                passwordChangedAt: now,
+                tempPasswordExpiresAt: tempPasswordExpiry(now, DEFAULT_SECURITY_POLICY),
+              }
             : person,
         ),
       );

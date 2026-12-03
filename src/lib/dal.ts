@@ -128,10 +128,10 @@ export async function requireSignedInUser(): Promise<CurrentUser> {
   return user;
 }
 
-/** A signed-in user who owes nothing: someone with a temporary password is sent to the profile page to replace it. */
+/** A signed-in user who owes nothing: someone with a temporary password is sent to the screen where they replace it. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await requireSignedInUser();
-  if (user.mustChangePassword) redirect("/profile");
+  if (user.mustChangePassword) redirect("/set-password");
   return user;
 }
 

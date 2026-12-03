@@ -119,6 +119,8 @@ model User {
   passwordHash       String?   @map("password_hash")
   // Set when an administrator gave a temporary password: the person must choose their own before anything else.
   mustChangePassword Boolean   @default(false) @map("must_change_password")
+  // Until when that temporary password can be used to sign in. Null for one given before temporary passwords expired.
+  tempPasswordExpiresAt DateTime? @map("temp_password_expires_at")
   // Sessions opened before this moment are no longer valid.
   passwordChangedAt  DateTime? @map("password_changed_at")
   // Wrong passwords in a row, and when the lock after too many of them ends.
@@ -311,6 +313,8 @@ model SecurityPolicy {
   sessionDays  Int      @default(30) @map("session_days")
   // Minutes without activity before a signed-in browser is signed out. 0 turns it off.
   idleMinutes  Int      @default(10) @map("idle_minutes")
+  // Hours a temporary password given by an administrator can be used.
+  tempPasswordHours Int @default(24) @map("temp_password_hours")
   updatedAt    DateTime @updatedAt @map("updated_at")
   updatedById  String?  @map("updated_by_id")
 

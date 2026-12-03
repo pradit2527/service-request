@@ -18,5 +18,10 @@ export type ActionState =
       fieldErrors?: Record<string, string>;
       /** Sign-in only: the account is locked until this moment (ISO), so the form can count down and keep its button off. */
       lockedUntil?: string;
+      /**
+       * Password reset by an administrator only: the temporary password the system just made, sent to that
+       * administrator's browser once so it can be copied. It is stored nowhere but as a hash.
+       */
+      temporaryPassword?: string;
     }
   | undefined;

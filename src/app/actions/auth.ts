@@ -1,30 +1,24 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionState } from "@/lib/action-state";
 import { db } from "@/lib/db";
 import { devLoginEnabled } from "@/lib/env";
 import { getI18n } from "@/lib/i18n-server";
 import { attemptsLeftMessage, lockedMessage } from "@/lib/login-messages";
-import { afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft } from "@/lib/login-rules";
+import { afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft, tempPasswordState } from "@/lib/login-rules";
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
 import { safeNext } from "@/lib/safe-next";
 import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { getCurrentUser } from "@/lib/dal";
-import { TOAST_COOKIE, type ToastKey } from "@/lib/notifications";
+import { flashToast } from "@/lib/flash";
 import { notifySecurity } from "@/lib/notify";
 import { createSession, deleteSession, requestDevice } from "@/lib/session";
 
 export async function logout() {
   await deleteSession();
   redirect("/login");
-}
-
-/** A short green message for the next page: a cookie the page reads once and removes. Never anything private. */
-async function flashToast(key: ToastKey): Promise<void> {
-  (await cookies()).set(TOAST_COOKIE, key, { path: "/", maxAge: 30, sameSite: "lax" });
 }
 
 /**
@@ -68,7 +62,15 @@ export async function passwordLogin(_prev: ActionState, formData: FormData): Pro
 
   const user = await db.user.findUnique({
     where: { email },
-    select: { id: true, isActive: true, passwordHash: true, mustChangePassword: true, failedLoginCount: true, lockedUntil: true },
+    select: {
+      id: true,
+      isActive: true,
+      passwordHash: true,
+      mustChangePassword: true,
+      tempPasswordExpiresAt: true,
+      failedLoginCount: true,
+      lockedUntil: true,
+    },
   });
 
   const now = new Date();
@@ -94,13 +96,25 @@ export async function passwordLogin(_prev: ActionState, formData: FormData): Pro
     return wrong;
   }
 
+  // The temporary password an administrator gave has run out. Said only to someone who typed it correctly, so it
+  // tells a stranger nothing; it is not counted as a wrong password.
+  if (tempPasswordState(user, now) === "expired") {
+    return {
+      error: t(
+        "รหัสผ่านชั่วคราวหมดอายุแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อรีเซ็ตใหม่",
+        "ລະຫັດຜ່ານຊົ່ວຄາວໝົດອາຍຸແລ້ວ ກະລຸນາຕິດຕໍ່ຜູ້ດູແລລະບົບເພື່ອຣີເຊັດໃໝ່",
+        "This temporary password has expired. Ask an administrator to reset it again",
+      ),
+    };
+  }
+
   await db.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now } });
   // "Keep me signed in" unticked: the browser forgets the session when it closes.
   await createSession(user.id, { remember: formData.get("remember") === "on" });
   await notifySecurity(user.id, "login_success", await requestDevice());
   if (!user.mustChangePassword) await flashToast("login");
-  // Someone with a temporary password goes straight to the page where they replace it.
-  redirect(user.mustChangePassword ? "/profile" : safeNext(String(formData.get("next") ?? "")));
+  // Someone with a temporary password goes straight to the screen where they replace it.
+  redirect(user.mustChangePassword ? "/set-password" : safeNext(String(formData.get("next") ?? "")));
 }
 
 // Local development only: sign in as one of the seeded users without Google.

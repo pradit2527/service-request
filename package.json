@@ -17,6 +17,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "admin:create": "tsx prisma/create-admin.ts",
+    "users:issue-passwords": "tsx prisma/issue-passwords.ts",
     "users:export": "tsx prisma/export-users.ts",
     "users:import": "tsx prisma/import-users.ts",
     "postinstall": "prisma generate",

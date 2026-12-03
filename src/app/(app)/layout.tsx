@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { AppShell, type NavItem } from "@/components/app-shell";
 import { requireSignedInUser } from "@/lib/dal";
 import { getI18n } from "@/lib/i18n-server";
@@ -9,9 +10,9 @@ import { countMyTasks, countPendingApprovals } from "@/lib/queries";
 import { getSecurityPolicy } from "@/lib/security-policy-store";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  // Not requireUser(): someone with a temporary password still gets the menu and the profile page, where they replace it;
-  // every other page sends them back there.
   const user = await requireSignedInUser();
+  // Someone with a temporary password sees nothing of the app, menu included, until they have set their own.
+  if (user.mustChangePassword) redirect("/set-password");
   const { t, lang } = await getI18n();
   const [pendingApprovals, myTasks, policy, activity] = await Promise.all([
     isManager(user) ? countPendingApprovals(user) : 0,

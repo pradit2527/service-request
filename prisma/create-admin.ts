@@ -10,7 +10,9 @@
 import { PrismaClient } from "@prisma/client";
 import { databaseLabel, parseAdminArgs } from "../src/lib/admin-bootstrap";
 import { makeT } from "../src/lib/i18n";
+import { tempPasswordExpiry } from "../src/lib/login-rules";
 import { hashPassword } from "../src/lib/password-hash";
+import { DEFAULT_SECURITY_POLICY } from "../src/lib/security-policy";
 import { passwordField } from "../src/lib/user-fields";
 
 try {
@@ -86,6 +88,8 @@ async function main() {
       isActive: true,
       // The person typed this password themselves, so they are not made to change it, unless asked.
       mustChangePassword: args.mustChange,
+      // With --must-change it is a temporary password like any other, and runs out like one.
+      tempPasswordExpiresAt: args.mustChange ? tempPasswordExpiry(new Date(), DEFAULT_SECURITY_POLICY) : null,
       // Any session opened before now ends.
       passwordChangedAt: new Date(),
       failedLoginCount: 0,

@@ -58,6 +58,16 @@ export function SecurityPolicyForm({ policy, lockedNow }: { policy: SecurityPoli
         "A one-minute warning, then signed out. 0 turns it off. Applies even with \"keep me signed in\".",
       ),
     },
+    {
+      name: "tempPasswordHours",
+      label: t("อายุรหัสผ่านชั่วคราว", "ອາຍຸລະຫັດຜ່ານຊົ່ວຄາວ", "Temporary password lasts"),
+      unit: t("ชั่วโมง", "ຊົ່ວໂມງ", "hours"),
+      help: t(
+        "รหัสที่ผู้ดูแลระบบรีเซ็ตให้ ใช้เข้าได้ภายในเวลานี้ และต้องตั้งรหัสใหม่เสมอ",
+        "ລະຫັດທີ່ຜູ້ດູແລລະບົບຣີເຊັດໃຫ້ ໃຊ້ເຂົ້າໄດ້ພາຍໃນເວລານີ້ ແລະ ຕ້ອງຕັ້ງລະຫັດໃໝ່ສະເໝີ",
+        "A password an administrator resets can be used for this long, and must always be replaced.",
+      ),
+    },
   ];
 
   return (

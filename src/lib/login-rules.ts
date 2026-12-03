@@ -44,3 +44,21 @@ export function sessionPredatesPasswordChange(issuedAt: number | undefined, pass
   if (issuedAt === undefined) return true;
   return issuedAt < Math.floor(passwordChangedAt.getTime() / 1000);
 }
+
+/** When a temporary password given now stops working. */
+export function tempPasswordExpiry(now: Date, policy: Pick<SecurityPolicy, "tempPasswordHours">): Date {
+  return new Date(now.getTime() + policy.tempPasswordHours * 60 * 60_000);
+}
+
+export type TempPasswordState = "none" | "active" | "expired";
+
+/**
+ * Where an account stands with a temporary password: none, one that must be replaced at the next sign-in, or one
+ * that ran out before it was used (the administrator has to reset it again). One given before temporary passwords
+ * had an expiry time has none, and stays active until it is replaced.
+ */
+export function tempPasswordState(user: { mustChangePassword: boolean; tempPasswordExpiresAt: Date | null }, now: Date): TempPasswordState {
+  if (!user.mustChangePassword) return "none";
+  if (user.tempPasswordExpiresAt !== null && user.tempPasswordExpiresAt.getTime() <= now.getTime()) return "expired";
+  return "active";
+}

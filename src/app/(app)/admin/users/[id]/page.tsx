@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { deleteUser } from "@/app/actions/admin-users";
+import { Badge } from "@/components/badges";
 import { ConfirmActionButton } from "@/components/confirm-action-button";
 import { DelegationCard } from "@/components/delegation-card";
 import { TemporaryPasswordForm } from "@/components/temporary-password-form";
@@ -11,8 +12,10 @@ import { requireSystemManager } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { adminEmails } from "@/lib/env";
 import { getT } from "@/lib/i18n-server";
+import { tempPasswordState } from "@/lib/login-rules";
 import { canModifyUser, canSetPassword, isAdmin } from "@/lib/permissions";
 import { listApprovers, listDelegations } from "@/lib/queries";
+import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { cardClass } from "@/lib/ui";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,16 +23,37 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("แก้ไขผู้ใช้", "ແກ້ໄຂຜູ້ໃຊ້", "Edit user") };
 }
 
-export default async function EditUserPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditUserPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ new?: string }>;
+}) {
   const actor = await requireSystemManager();
   const t = await getT();
   const { id } = await params;
+  const isNew = (await searchParams).new === "1";
+  const policy = await getSecurityPolicy();
 
   const user = await db.user.findUnique({
     where: { id },
-    select: { id: true, email: true, name: true, role: true, department: true, phone: true, isActive: true, canCloseRequests: true, canAssignRequests: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      department: true,
+      phone: true,
+      isActive: true,
+      canCloseRequests: true,
+      canAssignRequests: true,
+      mustChangePassword: true,
+      tempPasswordExpiresAt: true,
+    },
   });
   if (!user) notFound();
+  const passwordState = tempPasswordState(user, new Date());
 
   // A manager can look at an administrator account but not change it.
   const verdict = canModifyUser(actor, user, { role: user.role, isActive: user.isActive });
@@ -57,15 +81,28 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
 
       {canSetPassword(actor, user) && (
         <section className={`${cardClass} space-y-3 p-5 sm:p-6`}>
-          <h3 className="font-semibold text-slate-900">{t("รหัสผ่านชั่วคราว", "ລະຫັດຜ່ານຊົ່ວຄາວ", "Temporary password")}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold text-slate-900">{t("รีเซ็ตรหัสผ่าน", "ຣີເຊັດລະຫັດຜ່ານ", "Reset password")}</h3>
+            {passwordState === "active" && <Badge tone="amber">{t("ต้องเปลี่ยนรหัส", "ຕ້ອງປ່ຽນລະຫັດ", "Must change password")}</Badge>}
+            {passwordState === "expired" && <Badge tone="red">{t("รหัสชั่วคราวหมดอายุ", "ລະຫັດຊົ່ວຄາວໝົດອາຍຸ", "Temporary password expired")}</Badge>}
+          </div>
+          {isNew && (
+            <p className="rounded-xl bg-blue-50 px-3.5 py-3 text-sm text-blue-900 ring-1 ring-blue-200 ring-inset">
+              {t(
+                "เพิ่มผู้ใช้แล้ว บัญชีนี้ยังไม่มีรหัสผ่าน กดรีเซ็ตรหัสผ่านเพื่อสร้างรหัสชั่วคราวให้ผู้ใช้",
+                "ເພີ່ມຜູ້ໃຊ້ແລ້ວ ບັນຊີນີ້ຍັງບໍ່ມີລະຫັດຜ່ານ ກົດຣີເຊັດລະຫັດຜ່ານເພື່ອສ້າງລະຫັດຊົ່ວຄາວໃຫ້ຜູ້ໃຊ້",
+                "User added. This account has no password yet: reset the password to make a temporary one for them.",
+              )}
+            </p>
+          )}
           <p className="text-sm text-slate-500">
             {t(
-              "ให้ผู้ใช้เข้าสู่ระบบด้วยอีเมลและรหัสผ่านได้ ผู้ใช้ต้องเปลี่ยนรหัสนี้เมื่อเข้าครั้งแรก และอุปกรณ์ที่เข้าอยู่จะถูกออกจากระบบ ส่งรหัสให้ผู้ใช้เอง ระบบจะไม่แสดงรหัสนี้อีก",
-              "ໃຫ້ຜູ້ໃຊ້ເຂົ້າສູ່ລະບົບດ້ວຍອີເມວ ແລະ ລະຫັດຜ່ານໄດ້ ຜູ້ໃຊ້ຕ້ອງປ່ຽນລະຫັດນີ້ເມື່ອເຂົ້າຄັ້ງທຳອິດ ແລະ ອຸປະກອນທີ່ເຂົ້າຢູ່ຈະຖືກອອກຈາກລະບົບ ສົ່ງລະຫັດໃຫ້ຜູ້ໃຊ້ເອງ ລະບົບຈະບໍ່ສະແດງລະຫັດນີ້ອີກ",
-              "Lets this person sign in with their email and a password. They must replace it the first time they sign in, and any device they are signed in on is signed out. Give them the password yourself: it is not shown again.",
+              "ให้ผู้ใช้เข้าสู่ระบบด้วยอีเมลและรหัสผ่านได้ ผู้ใช้ต้องตั้งรหัสของตัวเองเมื่อเข้าครั้งแรก และอุปกรณ์ที่เข้าอยู่จะถูกออกจากระบบ",
+              "ໃຫ້ຜູ້ໃຊ້ເຂົ້າສູ່ລະບົບດ້ວຍອີເມວ ແລະ ລະຫັດຜ່ານໄດ້ ຜູ້ໃຊ້ຕ້ອງຕັ້ງລະຫັດຂອງຕົນເອງເມື່ອເຂົ້າຄັ້ງທຳອິດ ແລະ ອຸປະກອນທີ່ເຂົ້າຢູ່ຈະຖືກອອກຈາກລະບົບ",
+              "Lets this person sign in with their email and a password. They must set their own the first time they sign in, and any device they are signed in on is signed out.",
             )}
           </p>
-          <TemporaryPasswordForm userId={user.id} />
+          <TemporaryPasswordForm userId={user.id} hours={policy.tempPasswordHours} />
         </section>
       )}
 

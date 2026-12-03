@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ATTEMPTS_LEFT_SHOWN_FROM, afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft, sessionPredatesPasswordChange } from "./login-rules";
+import {
+  ATTEMPTS_LEFT_SHOWN_FROM,
+  afterFailedLogin,
+  attemptsLeftToShow,
+  isLocked,
+  lockMinutesLeft,
+  sessionPredatesPasswordChange,
+  tempPasswordExpiry,
+  tempPasswordState,
+} from "./login-rules";
 import { DEFAULT_SECURITY_POLICY } from "./security-policy";
 
 const now = new Date("2026-11-07T10:00:00.000Z");
@@ -87,5 +96,29 @@ describe("sessionPredatesPasswordChange", () => {
   it("ends a session that carries no issue time once a password has been set", () => {
     expect(sessionPredatesPasswordChange(undefined, changedAt)).toBe(true);
     expect(sessionPredatesPasswordChange(undefined, null)).toBe(false);
+  });
+});
+
+describe("a temporary password", () => {
+  const hours = (n: number) => new Date(now.getTime() + n * 60 * 60_000);
+
+  it("runs out after the hours the policy gives: a day by the standard", () => {
+    expect(tempPasswordExpiry(now, DEFAULT_SECURITY_POLICY)).toEqual(hours(24));
+    expect(tempPasswordExpiry(now, { tempPasswordHours: 1 })).toEqual(hours(1));
+  });
+
+  it("is none for someone who owes no password change", () => {
+    expect(tempPasswordState({ mustChangePassword: false, tempPasswordExpiresAt: null }, now)).toBe("none");
+    expect(tempPasswordState({ mustChangePassword: false, tempPasswordExpiresAt: hours(-1) }, now)).toBe("none");
+  });
+
+  it("is active until its time, and expired from that moment on", () => {
+    expect(tempPasswordState({ mustChangePassword: true, tempPasswordExpiresAt: hours(1) }, now)).toBe("active");
+    expect(tempPasswordState({ mustChangePassword: true, tempPasswordExpiresAt: now }, now)).toBe("expired");
+    expect(tempPasswordState({ mustChangePassword: true, tempPasswordExpiresAt: hours(-1) }, now)).toBe("expired");
+  });
+
+  it("stays active when it was given before temporary passwords had an expiry time", () => {
+    expect(tempPasswordState({ mustChangePassword: true, tempPasswordExpiresAt: null }, now)).toBe("active");
   });
 });

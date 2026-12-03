@@ -12,8 +12,8 @@ import {
 const t = makeT("en");
 
 describe("the default security policy", () => {
-  it("is the standard's: five wrong passwords, fifteen minutes, thirty days, ten idle minutes", () => {
-    expect(DEFAULT_SECURITY_POLICY).toEqual({ lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10 });
+  it("is the standard's: five wrong passwords, fifteen minutes, thirty days, ten idle minutes, a day for a temporary password", () => {
+    expect(DEFAULT_SECURITY_POLICY).toEqual({ lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10, tempPasswordHours: 24 });
   });
 
   it("lies inside the limits an administrator may choose from", () => {
@@ -32,21 +32,21 @@ describe("normalizePolicy", () => {
   });
 
   it("keeps stored values that are inside the limits", () => {
-    const stored = { lockAttempts: 3, lockMinutes: 60, sessionDays: 7, idleMinutes: 0 };
+    const stored = { lockAttempts: 3, lockMinutes: 60, sessionDays: 7, idleMinutes: 0, tempPasswordHours: 48 };
     expect(normalizePolicy(stored)).toEqual(stored);
   });
 
   it("falls back value by value when a stored one is outside the limits or not a whole number", () => {
-    expect(normalizePolicy({ lockAttempts: 0, lockMinutes: 20, sessionDays: 9999, idleMinutes: -1 })).toEqual({ lockAttempts: 5, lockMinutes: 20, sessionDays: 30, idleMinutes: 10 });
+    expect(normalizePolicy({ lockAttempts: 0, lockMinutes: 20, sessionDays: 9999, idleMinutes: -1 })).toEqual({ lockAttempts: 5, lockMinutes: 20, sessionDays: 30, idleMinutes: 10, tempPasswordHours: 24 });
     expect(normalizePolicy({ lockAttempts: 4.5, lockMinutes: Number.NaN })).toEqual(DEFAULT_SECURITY_POLICY);
   });
 });
 
 describe("securityPolicySchema", () => {
-  const parse = (values: Record<string, string>) => securityPolicySchema(t).safeParse({ idleMinutes: "10", ...values });
+  const parse = (values: Record<string, string>) => securityPolicySchema(t).safeParse({ idleMinutes: "10", tempPasswordHours: "24", ...values });
 
   it("reads whole numbers typed into the form", () => {
-    expect(parse({ lockAttempts: " 5 ", lockMinutes: "15", sessionDays: "30" }).data).toEqual({ lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10 });
+    expect(parse({ lockAttempts: " 5 ", lockMinutes: "15", sessionDays: "30" }).data).toEqual({ lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10, tempPasswordHours: 24 });
   });
 
   it("refuses a value outside the limits, saying what the limits are", () => {
@@ -68,6 +68,14 @@ describe("securityPolicySchema", () => {
     expect(parse({ ...base, idleMinutes: "481" }).success).toBe(false);
   });
 
+  it("keeps a temporary password between one hour and a week", () => {
+    const base = { lockAttempts: "5", lockMinutes: "15", sessionDays: "30" };
+    expect(parse({ ...base, tempPasswordHours: "1" }).success).toBe(true);
+    expect(parse({ ...base, tempPasswordHours: "168" }).success).toBe(true);
+    expect(parse({ ...base, tempPasswordHours: "0" }).success).toBe(false);
+    expect(parse({ ...base, tempPasswordHours: "169" }).success).toBe(false);
+  });
+
   it("refuses anything that is not a whole number", () => {
     for (const bad of ["", "abc", "5.5", "-5", "1e2", "5 minutes"]) {
       expect(parse({ lockAttempts: bad, lockMinutes: "15", sessionDays: "30" }).success).toBe(false);
@@ -83,7 +91,7 @@ describe("sessionSeconds and changedPolicyValues", () => {
 
   it("lists only the values that changed, old and new, for the change log", () => {
     expect(changedPolicyValues(DEFAULT_SECURITY_POLICY, DEFAULT_SECURITY_POLICY)).toEqual([]);
-    expect(changedPolicyValues(DEFAULT_SECURITY_POLICY, { lockAttempts: 5, lockMinutes: 30, sessionDays: 7, idleMinutes: 0 })).toEqual([
+    expect(changedPolicyValues(DEFAULT_SECURITY_POLICY, { lockAttempts: 5, lockMinutes: 30, sessionDays: 7, idleMinutes: 0, tempPasswordHours: 24 })).toEqual([
       "lockMinutes 15 → 30",
       "sessionDays 30 → 7",
       "idleMinutes 10 → 0",

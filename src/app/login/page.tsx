@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Activity, FlaskConical, ShieldCheck, Server, TriangleAlert } from "lucide-react";
+import { Activity, ShieldCheck, Server, TriangleAlert } from "lucide-react";
 import { devLogin } from "@/app/actions/auth";
 import { GlowFrame } from "@/components/glow-frame";
 import { LanguageSwitch } from "@/components/language-switch";
@@ -15,9 +15,6 @@ import { getT } from "@/lib/i18n-server";
 import { ROLE_LABEL } from "@/lib/labels";
 import { safeNext } from "@/lib/safe-next";
 import { btnSecondary, inputClass, labelClass } from "@/lib/ui";
-
-// The last day of the test version, shown on the sign-in page as day/month/year. Change it here to extend the test.
-const TEST_VERSION_UNTIL = "06/11/2026";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -76,6 +73,11 @@ export default async function LoginPage({
       "อีเมลนี้ยังไม่ได้ลงทะเบียน กรุณาติดต่อผู้ดูแลระบบเพื่อเพิ่มอีเมลของคุณ แล้วลองเข้าสู่ระบบอีกครั้ง",
       "ອີເມວນີ້ຍັງບໍ່ໄດ້ລົງທະບຽນ ກະລຸນາຕິດຕໍ່ຜູ້ດູແລລະບົບເພື່ອເພີ່ມອີເມວຂອງທ່ານ ແລ້ວລອງເຂົ້າສູ່ລະບົບອີກຄັ້ງ",
       "This email is not registered yet. Ask the administrator to add it, then try again.",
+    ),
+    temp_expired: t(
+      "รหัสผ่านชั่วคราวหมดอายุแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อรีเซ็ตใหม่",
+      "ລະຫັດຜ່ານຊົ່ວຄາວໝົດອາຍຸແລ້ວ ກະລຸນາຕິດຕໍ່ຜູ້ດູແລລະບົບເພື່ອຣີເຊັດໃໝ່",
+      "This temporary password has expired. Ask an administrator to reset it again.",
     ),
     inactive: t(
       "บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อทีม IT",
@@ -192,11 +194,6 @@ export default async function LoginPage({
           <LanguageSwitch variant="light" />
         </div>
         <GlowFrame className="w-full max-w-md">
-          <p className="mx-auto mb-6 flex w-fit max-w-full items-center gap-2.5 rounded-full bg-amber-50 px-5 py-2 text-center text-base font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
-            <FlaskConical className="h-5 w-5 shrink-0" aria-hidden />
-            {t(`Version Test ถึงวันที่ ${TEST_VERSION_UNTIL}`, `Version Test ຮອດວັນທີ ${TEST_VERSION_UNTIL}`, `Version Test until ${TEST_VERSION_UNTIL}`)}
-          </p>
-
           <div className="mb-8 flex items-center gap-4 lg:hidden">
             <Logo size="sm" />
             <p className="text-lg leading-tight font-semibold tracking-tight">{APP_NAME}</p>

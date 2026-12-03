@@ -15,10 +15,12 @@ export type SecurityPolicy = {
   sessionDays: number;
   /** Minutes without activity before a signed-in browser is signed out (with a one-minute warning). 0 turns it off. */
   idleMinutes: number;
+  /** Hours a temporary password given by an administrator can be used to sign in. */
+  tempPasswordHours: number;
 };
 
 /** The values of the standard, used until an administrator saves other ones. */
-export const DEFAULT_SECURITY_POLICY: SecurityPolicy = { lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10 };
+export const DEFAULT_SECURITY_POLICY: SecurityPolicy = { lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10, tempPasswordHours: 24 };
 
 /** What an administrator may set each value to (lowest, highest). */
 export const SECURITY_POLICY_LIMITS: Record<keyof SecurityPolicy, readonly [number, number]> = {
@@ -27,6 +29,7 @@ export const SECURITY_POLICY_LIMITS: Record<keyof SecurityPolicy, readonly [numb
   sessionDays: [1, 365],
   // 0 is "off"; 1 would sign people out the moment the warning ends, so the shortest real value is 2.
   idleMinutes: [0, 480],
+  tempPasswordHours: [1, 168],
 };
 
 function wholeNumber(t: Translate, key: keyof SecurityPolicy) {
@@ -49,6 +52,7 @@ export function securityPolicySchema(t: Translate) {
     idleMinutes: wholeNumber(t, "idleMinutes").refine((value) => value !== 1, {
       error: t("ใส่ 0 เพื่อปิด หรือ 2 นาทีขึ้นไป", "ໃສ່ 0 ເພື່ອປິດ ຫຼື 2 ນາທີຂຶ້ນໄປ", "Use 0 to turn it off, or 2 minutes or more"),
     }),
+    tempPasswordHours: wholeNumber(t, "tempPasswordHours"),
   });
 }
 

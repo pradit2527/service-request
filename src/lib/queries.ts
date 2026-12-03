@@ -483,7 +483,7 @@ export async function listUsersForAdmin(filters: UserListFilters) {
   const { page, pageCount, skip } = paginate(total, filters.page ?? 1, PAGE_SIZE);
   const items = await db.user.findMany({
     where,
-    select: { id: true, name: true, email: true, department: true, role: true, isActive: true, canCloseRequests: true, canAssignRequests: true, lastLoginAt: true },
+    select: { id: true, name: true, email: true, department: true, role: true, isActive: true, canCloseRequests: true, canAssignRequests: true, lastLoginAt: true, mustChangePassword: true, tempPasswordExpiresAt: true },
     orderBy: [{ role: "desc" }, { name: "asc" }],
     skip,
     take: PAGE_SIZE,

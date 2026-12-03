@@ -11,13 +11,16 @@ import { requireSystemManager } from "@/lib/dal";
 import { db } from "@/lib/db";
 import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
-import { ROLES } from "@/lib/labels";
+import { ROLES, formatDateTime } from "@/lib/labels";
+import { tempPasswordExpiry } from "@/lib/login-rules";
 import { hashPassword } from "@/lib/password-hash";
 import { notifySecurity } from "@/lib/notify";
-import { canCreateUser, canModifyUser, canSetPassword, type ModifyUserResult } from "@/lib/permissions";
+import { canCreateUser, canModifyUser, canSetPassword, isAdmin, type ModifyUserResult } from "@/lib/permissions";
 import { safeReturn } from "@/lib/safe-return";
+import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { revokeSessions } from "@/lib/session";
-import { departmentField, emailField, nameField, passwordField, phoneField } from "@/lib/user-fields";
+import { generateTemporaryPassword } from "@/lib/temp-password";
+import { departmentField, emailField, nameField, phoneField } from "@/lib/user-fields";
 
 function checkInputMessage(t: Translate) {
   return t("กรุณาตรวจสอบข้อมูลที่กรอกอีกครั้ง", "ກະລຸນາກວດສອບຂໍ້ມູນທີ່ກອກອີກຄັ້ງ", "Please check the information you entered");
@@ -101,6 +104,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   const taken = { error: checkInputMessage(t), fieldErrors: { email: emailTakenMessage(t) } };
   if (await db.user.findUnique({ where: { email }, select: { id: true } })) return taken;
 
+  let createdId: string | null = null;
   try {
     await db.$transaction(async (tx) => {
       const created = await tx.user.create({
@@ -109,6 +113,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
       });
       const summary = `${email} (${role}${canCloseRequests ? ", can close requests" : ""}${canAssignRequests ? ", department head" : ""})`;
       await writeAudit(tx, actor.id, { action: "USER_CREATED", entity: "USER", entityId: created.id, summary });
+      createdId = created.id;
     });
   } catch (error) {
     // Two people registering the same address at the same moment.
@@ -118,7 +123,10 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
 
   revalidatePath("/admin/users");
   revalidatePath("/reports", "layout");
-  redirect(returnTarget(formData));
+  // From the user list, an administrator lands on the new account's page, where the first (temporary) password is
+  // made with one click. From a report pop-up, back to the report as before.
+  const target = returnTarget(formData);
+  redirect(isAdmin(actor) && target === "/admin/users" && createdId ? `/admin/users/${createdId}?new=1` : target);
 }
 
 export async function updateUserAdmin(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -254,41 +262,50 @@ export async function deleteUser(_prev: ActionState, formData: FormData): Promis
 }
 
 /**
- * An administrator gives someone a temporary password. That person must replace it the first time they sign in, and
- * every session they already had ends. The password is never stored or logged as text: only its hash is kept.
+ * An administrator resets someone's password (ATECH Auth W-08 row 3, R11). The system makes the temporary password:
+ * nobody types it. It works for the time the security policy gives (24 hours by default), must always be replaced at
+ * the first sign-in, and every session the person had ends. It goes back to the administrator's browser once, to be
+ * copied and handed over; only its hash is stored, and it is never logged. The change log records who did it, that it
+ * was handed over by copying, and until when it works.
  */
-export async function setTemporaryPassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { t } = await getI18n();
+export async function resetUserPassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { t, lang } = await getI18n();
   const actor = await requireSystemManager();
   const userId = String(formData.get("userId") ?? "");
-
-  const parsed = passwordField(t).safeParse(String(formData.get("password") ?? ""));
-  if (!parsed.success) return { fieldErrors: { password: parsed.error.issues[0].message } };
 
   const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true } });
   if (!target) return { error: userNotFoundMessage(t) };
   if (!canSetPassword(actor, target)) {
     return {
       error: t(
-        "ตั้งรหัสผ่านชั่วคราวได้เฉพาะผู้ดูแลระบบ และตั้งให้ตัวเองไม่ได้",
-        "ຕັ້ງລະຫັດຜ່ານຊົ່ວຄາວໄດ້ສະເພາະຜູ້ດູແລລະບົບ ແລະ ຕັ້ງໃຫ້ຕົນເອງບໍ່ໄດ້",
-        "Only an administrator can set a temporary password, and not for themselves",
+        "รีเซ็ตรหัสผ่านได้เฉพาะผู้ดูแลระบบ และรีเซ็ตของตัวเองไม่ได้",
+        "ຣີເຊັດລະຫັດຜ່ານໄດ້ສະເພາະຜູ້ດູແລລະບົບ ແລະ ຣີເຊັດຂອງຕົນເອງບໍ່ໄດ້",
+        "Only an administrator can reset a password, and not their own",
       ),
     };
   }
 
-  const passwordHash = await hashPassword(parsed.data);
+  const now = new Date();
+  const expiresAt = tempPasswordExpiry(now, await getSecurityPolicy());
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);
   await db.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: target.id },
-      data: { passwordHash, mustChangePassword: true, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null },
+      data: { passwordHash, mustChangePassword: true, tempPasswordExpiresAt: expiresAt, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null },
     });
-    await writeAudit(tx, actor.id, { action: "PASSWORD_RESET", entity: "USER", entityId: target.id, summary: target.email });
+    await writeAudit(tx, actor.id, {
+      action: "PASSWORD_RESET",
+      entity: "USER",
+      entityId: target.id,
+      summary: `${target.email} · channel: copied by the administrator · works until ${expiresAt.toISOString()}`,
+    });
     // Whoever is signed in as this person is signed out everywhere: the password they knew is gone.
     await revokeSessions(target.id, "password_reset", null, tx);
   });
   await notifySecurity(target.id, "password_reset_by_admin");
 
   revalidatePath(`/admin/users/${target.id}`);
-  return { ok: true };
+  revalidatePath("/admin/users");
+  return { ok: true, temporaryPassword, info: formatDateTime(expiresAt, lang) };
 }
