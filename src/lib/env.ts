@@ -24,13 +24,13 @@ export function itStaffEmails(): string[] {
 }
 
 /**
- * The "pick a name and sign in" box, which needs no password. Off in production unless ALLOW_DEV_LOGIN_IN_PRODUCTION="true"
- * is set as well as ENABLE_DEV_LOGIN="true": while it is on, anyone who can open the site can sign in as any active user,
- * administrators included. Meant for a test installation on a network you trust.
+ * The "pick a name and sign in" box, which needs no password: for a developer's own machine and the e2e tests only.
+ * It is never shown by a server (NODE_ENV=production), whatever its settings say: while it is on, anyone who can open
+ * the site can sign in as any active user, administrators included. On a server people sign in with their email and
+ * password, or with Google.
  */
 export function devLoginEnabled(): boolean {
-  if (process.env.ENABLE_DEV_LOGIN !== "true") return false;
-  return process.env.NODE_ENV !== "production" || process.env.ALLOW_DEV_LOGIN_IN_PRODUCTION === "true";
+  return process.env.ENABLE_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
 }
 
 export function googleCredentials(): { clientId: string; clientSecret: string } | null {

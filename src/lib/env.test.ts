@@ -20,12 +20,10 @@ describe("devLoginEnabled", () => {
     expect(devLoginEnabled()).toBe(false);
   });
 
-  it("can be switched on in production only by a second, deliberate setting", () => {
+  it("cannot be switched on in production by any setting: a server never shows the name picker", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ENABLE_DEV_LOGIN", "true");
     vi.stubEnv("ALLOW_DEV_LOGIN_IN_PRODUCTION", "true");
-    expect(devLoginEnabled()).toBe(true);
-    vi.stubEnv("ALLOW_DEV_LOGIN_IN_PRODUCTION", "yes");
     expect(devLoginEnabled()).toBe(false);
   });
 
