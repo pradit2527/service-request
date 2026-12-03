@@ -1,6 +1,7 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionState } from "@/lib/action-state";
 import { db } from "@/lib/db";
@@ -11,11 +12,37 @@ import { afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft } from 
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
 import { safeNext } from "@/lib/safe-next";
 import { getSecurityPolicy } from "@/lib/security-policy-store";
-import { createSession, deleteSession } from "@/lib/session";
+import { getCurrentUser } from "@/lib/dal";
+import { TOAST_COOKIE, type ToastKey } from "@/lib/notifications";
+import { notifySecurity } from "@/lib/notify";
+import { createSession, deleteSession, requestDevice } from "@/lib/session";
 
 export async function logout() {
   await deleteSession();
   redirect("/login");
+}
+
+/** A short green message for the next page: a cookie the page reads once and removes. Never anything private. */
+async function flashToast(key: ToastKey): Promise<void> {
+  (await cookies()).set(TOAST_COOKIE, key, { path: "/", maxAge: 30, sameSite: "lax" });
+}
+
+/**
+ * Called by the browser about once a minute while the person is using the page without loading anything from the
+ * server (typing in a long form, reading), so the server does not take them for idle. Returns false when the session
+ * is over. Reading the user moves the "last seen" time on; that is all this does.
+ */
+export async function keepSessionAlive(): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  if (user.sessionId) await db.authSession.updateMany({ where: { id: user.sessionId, revokedAt: null }, data: { lastSeenAt: new Date() } });
+  return true;
+}
+
+/** The browser's idle timer ran out (or the person chose "sign out" in its warning): the sign-in page says why. */
+export async function idleLogout() {
+  await deleteSession("idle");
+  redirect("/login?reason=idle");
 }
 
 // A hash of a password nobody knows. Checking a password against it takes as long as a real check, so the answer
@@ -58,6 +85,7 @@ export async function passwordLogin(_prev: ActionState, formData: FormData): Pro
       const counters = afterFailedLogin(user.failedLoginCount, now, policy);
       await db.user.update({ where: { id: user.id }, data: counters });
       if (counters.lockedUntil) {
+        await notifySecurity(user.id, "account_locked", { ...(await requestDevice()), detail: counters.lockedUntil.toISOString() });
         return { error: lockedMessage(t, lockMinutesLeft(counters.lockedUntil, now)), lockedUntil: counters.lockedUntil.toISOString() };
       }
       const left = attemptsLeftToShow(counters.failedLoginCount, policy);
@@ -69,6 +97,8 @@ export async function passwordLogin(_prev: ActionState, formData: FormData): Pro
   await db.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now } });
   // "Keep me signed in" unticked: the browser forgets the session when it closes.
   await createSession(user.id, { remember: formData.get("remember") === "on" });
+  await notifySecurity(user.id, "login_success", await requestDevice());
+  if (!user.mustChangePassword) await flashToast("login");
   // Someone with a temporary password goes straight to the page where they replace it.
   redirect(user.mustChangePassword ? "/profile" : safeNext(String(formData.get("next") ?? "")));
 }

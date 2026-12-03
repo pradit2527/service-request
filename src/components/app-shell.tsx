@@ -21,9 +21,12 @@ import {
 import { logout } from "@/app/actions/auth";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { Avatar } from "./avatar";
+import { FlashToast } from "./flash-toast";
+import { IdleWatcher } from "./idle-watcher";
 import { LanguageSwitch } from "./language-switch";
 import { useT } from "./lang-provider";
 import { Logo } from "./logo";
+import { NotificationBell, type BellItem } from "./notification-bell";
 
 export type NavItem = {
   href: string;
@@ -51,16 +54,22 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** What the shell needs for account security: the idle time of the policy and the person's recent activity. */
+export type ShellSecurity = { idleMinutes: number; unread: number; notifications: BellItem[] };
+
 function SidebarContent({
   user,
   items,
   pathname,
   onNavigate,
+  security,
 }: {
   user: ShellUser;
   items: NavItem[];
   pathname: string;
   onNavigate?: () => void;
+  /** Only the desktop sidebar shows the bell; on a phone it sits in the top bar. */
+  security?: ShellSecurity;
 }) {
   const t = useT();
   // The management group: system management and the reports.
@@ -113,6 +122,7 @@ function SidebarContent({
             <p className="truncate text-sm font-medium text-white">{user.name}</p>
             <p className="truncate text-xs text-slate-400">{user.roleLabel}</p>
           </Link>
+          {security && <NotificationBell items={security.notifications} unread={security.unread} />}
           <Link
             href="/profile"
             onClick={onNavigate}
@@ -187,7 +197,17 @@ function NavGroup({
   );
 }
 
-export function AppShell({ user, items, children }: { user: ShellUser; items: NavItem[]; children: React.ReactNode }) {
+export function AppShell({
+  user,
+  items,
+  security,
+  children,
+}: {
+  user: ShellUser;
+  items: NavItem[];
+  security: ShellSecurity;
+  children: React.ReactNode;
+}) {
   const t = useT();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -210,7 +230,7 @@ export function AppShell({ user, items, children }: { user: ShellUser; items: Na
     <div className="min-h-dvh xl:pl-72">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 xl:block">
-        <SidebarContent user={user} items={items} pathname={pathname} />
+        <SidebarContent user={user} items={items} pathname={pathname} security={security} />
       </aside>
 
       {/* Mobile top bar */}
@@ -219,15 +239,18 @@ export function AppShell({ user, items, children }: { user: ShellUser; items: Na
           <Logo size="xs" />
           <span className="text-sm leading-tight font-semibold">{APP_NAME}</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={t("เปิดเมนู", "ເປີດເມນູ", "Open menu")}
-          aria-expanded={open}
-          className="rounded-lg p-2.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-        >
-          <Menu className="h-5 w-5" aria-hidden />
-        </button>
+        <div className="flex items-center gap-1">
+          <NotificationBell items={security.notifications} unread={security.unread} />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={t("เปิดเมนู", "ເປີດເມນູ", "Open menu")}
+            aria-expanded={open}
+            className="rounded-lg p-2.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            <Menu className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
       </header>
 
       {/* Mobile drawer */}
@@ -255,6 +278,8 @@ export function AppShell({ user, items, children }: { user: ShellUser; items: Na
 
       {/* Every page uses all the room beside the sidebar; forms and articles keep their own narrower column. */}
       <main className="w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-6">{children}</main>
+      <IdleWatcher idleMinutes={security.idleMinutes} />
+      <FlashToast />
     </div>
   );
 }

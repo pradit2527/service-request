@@ -10,6 +10,8 @@ import { SESSION_COOKIE, verifySessionToken } from "./jwt";
 import type { Role } from "./labels";
 import { sessionPredatesPasswordChange } from "./login-rules";
 import { canEditKb, canManageSystem, isStaff } from "./permissions";
+import { getSecurityPolicy } from "./security-policy-store";
+import { sessionEnd, shouldTouch, type SessionEnd } from "./session-rules";
 
 export type CurrentUser = {
   id: string;
@@ -27,7 +29,38 @@ export type CurrentUser = {
   canClose: boolean;
   /** May hand a request to someone of the IT team (see permissions.ts). Read on every request, so it applies at once. */
   canAssign: boolean;
+  /** The stored session of this browser; null for a sign-in from before sessions were stored. */
+  sessionId: string | null;
 };
+
+/** Why this request's session was refused, when it was: the sign-in page tells someone signed out for being idle. */
+const sessionRefusal = cache((): { reason: SessionEnd | null } => ({ reason: null }));
+
+/**
+ * Whether the stored session named by the token can still be used. An idle one is ended here; a live one has its
+ * "last seen" time moved on, at most once a minute.
+ */
+async function storedSessionIsLive(sessionId: string, userId: string): Promise<boolean> {
+  const row = await db.authSession.findUnique({
+    where: { id: sessionId },
+    select: { userId: true, expiresAt: true, revokedAt: true, lastSeenAt: true },
+  });
+  if (!row || row.userId !== userId) return false;
+
+  const now = new Date();
+  const end = sessionEnd(row, now, (await getSecurityPolicy()).idleMinutes);
+  if (end) {
+    sessionRefusal().reason = end;
+    if (end === "idle") {
+      await db.authSession.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: now, revokedReason: "idle" } });
+    }
+    return false;
+  }
+  if (shouldTouch(row.lastSeenAt, now)) {
+    await db.authSession.updateMany({ where: { id: sessionId }, data: { lastSeenAt: now } });
+  }
+  return true;
+}
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -50,8 +83,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       canAssignRequests: true,
     },
   });
-  // Changing a password ends every session opened before it.
-  if (!row || sessionPredatesPasswordChange(session.iat, row.passwordChangedAt)) return null;
+  if (!row) return null;
+  if (session.sid) {
+    if (!(await storedSessionIsLive(session.sid, row.id))) return null;
+  } else if (sessionPredatesPasswordChange(session.iat, row.passwordChangedAt)) {
+    // A sign-in from before sessions were stored: changing the password ends every one of those opened before it.
+    return null;
+  }
 
   // Only a manager can approve, so only a manager can stand in for another. Read on every request like the role is,
   // so a stand-in begins and ends on the dot.
@@ -76,6 +114,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     actingFor: standingIn.map((delegation) => delegation.managerId),
     canClose: row.canCloseRequests,
     canAssign: row.canAssignRequests,
+    sessionId: session.sid ?? null,
   };
 });
 
@@ -85,7 +124,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
  */
 export async function requireSignedInUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(sessionRefusal().reason === "idle" ? "/login?reason=idle" : "/login");
   return user;
 }
 

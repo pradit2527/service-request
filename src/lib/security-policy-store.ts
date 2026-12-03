@@ -11,7 +11,7 @@ export const SECURITY_POLICY_ID = 1;
 export const getSecurityPolicy = cache(async (): Promise<SecurityPolicy> => {
   const row = await db.securityPolicy.findUnique({
     where: { id: SECURITY_POLICY_ID },
-    select: { lockAttempts: true, lockMinutes: true, sessionDays: true },
+    select: { lockAttempts: true, lockMinutes: true, sessionDays: true, idleMinutes: true },
   });
   return normalizePolicy(row);
 });

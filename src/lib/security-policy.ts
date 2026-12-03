@@ -13,16 +13,20 @@ export type SecurityPolicy = {
   lockMinutes: number;
   /** How long a sign-in lasts before the password is asked again, in days. */
   sessionDays: number;
+  /** Minutes without activity before a signed-in browser is signed out (with a one-minute warning). 0 turns it off. */
+  idleMinutes: number;
 };
 
 /** The values of the standard, used until an administrator saves other ones. */
-export const DEFAULT_SECURITY_POLICY: SecurityPolicy = { lockAttempts: 5, lockMinutes: 15, sessionDays: 30 };
+export const DEFAULT_SECURITY_POLICY: SecurityPolicy = { lockAttempts: 5, lockMinutes: 15, sessionDays: 30, idleMinutes: 10 };
 
 /** What an administrator may set each value to (lowest, highest). */
 export const SECURITY_POLICY_LIMITS: Record<keyof SecurityPolicy, readonly [number, number]> = {
   lockAttempts: [3, 10],
   lockMinutes: [1, 1440],
   sessionDays: [1, 365],
+  // 0 is "off"; 1 would sign people out the moment the warning ends, so the shortest real value is 2.
+  idleMinutes: [0, 480],
 };
 
 function wholeNumber(t: Translate, key: keyof SecurityPolicy) {
@@ -36,12 +40,15 @@ function wholeNumber(t: Translate, key: keyof SecurityPolicy) {
     .refine((value) => value >= min && value <= max, { error: message });
 }
 
-/** Reads the three values as an administrator typed them into the policy form. */
+/** Reads the values as an administrator typed them into the policy form. */
 export function securityPolicySchema(t: Translate) {
   return z.object({
     lockAttempts: wholeNumber(t, "lockAttempts"),
     lockMinutes: wholeNumber(t, "lockMinutes"),
     sessionDays: wholeNumber(t, "sessionDays"),
+    idleMinutes: wholeNumber(t, "idleMinutes").refine((value) => value !== 1, {
+      error: t("ใส่ 0 เพื่อปิด หรือ 2 นาทีขึ้นไป", "ໃສ່ 0 ເພື່ອປິດ ຫຼື 2 ນາທີຂຶ້ນໄປ", "Use 0 to turn it off, or 2 minutes or more"),
+    }),
   });
 }
 

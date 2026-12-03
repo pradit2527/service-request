@@ -29,6 +29,7 @@ export async function saveSecurityPolicy(_prev: ActionState, formData: FormData)
     lockAttempts: String(formData.get("lockAttempts") ?? ""),
     lockMinutes: String(formData.get("lockMinutes") ?? ""),
     sessionDays: String(formData.get("sessionDays") ?? ""),
+    idleMinutes: String(formData.get("idleMinutes") ?? ""),
   });
   if (!parsed.success) {
     return {
@@ -39,7 +40,7 @@ export async function saveSecurityPolicy(_prev: ActionState, formData: FormData)
 
   const stored = await db.securityPolicy.findUnique({
     where: { id: SECURITY_POLICY_ID },
-    select: { lockAttempts: true, lockMinutes: true, sessionDays: true },
+    select: { lockAttempts: true, lockMinutes: true, sessionDays: true, idleMinutes: true },
   });
   const changes = changedPolicyValues(normalizePolicy(stored), parsed.data);
   if (changes.length > 0 || !stored) {

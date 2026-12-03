@@ -4,10 +4,12 @@ import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/badges";
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { ProfileForm } from "@/components/profile-form";
+import { SignOutOthersButton } from "@/components/sign-out-others-button";
 import { requireSignedInUser } from "@/lib/dal";
 import { db } from "@/lib/db";
-import { getT } from "@/lib/i18n-server";
-import { ROLE_LABEL } from "@/lib/labels";
+import { getI18n, getT } from "@/lib/i18n-server";
+import { ROLE_LABEL, formatDateTime } from "@/lib/labels";
+import { deviceLabel } from "@/lib/session-rules";
 import { cardClass } from "@/lib/ui";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,7 +21,18 @@ export default async function ProfilePage() {
   // Not requireUser(): this is where someone with a temporary password comes to replace it.
   const user = await requireSignedInUser();
   const t = await getT();
-  const hasPassword = (await db.user.count({ where: { id: user.id, passwordHash: { not: null } } })) > 0;
+  const { lang } = await getI18n();
+  const [passwordCount, devices] = await Promise.all([
+    db.user.count({ where: { id: user.id, passwordHash: { not: null } } }),
+    db.authSession.findMany({
+      where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastSeenAt: "desc" },
+      take: 20,
+      select: { id: true, userAgent: true, ip: true, lastSeenAt: true },
+    }),
+  ]);
+  const hasPassword = passwordCount > 0;
+  const otherDevices = devices.filter((device) => device.id !== user.sessionId).length;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -86,9 +99,9 @@ export default async function ProfilePage() {
             <p className="mt-1 mb-5 text-sm text-slate-500">
               {hasPassword
                 ? t(
-                    "ใช้เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน เปลี่ยนแล้วอุปกรณ์อื่นที่เข้าอยู่จะถูกออกจากระบบ",
-                    "ໃຊ້ເຂົ້າສູ່ລະບົບດ້ວຍອີເມວ ແລະ ລະຫັດຜ່ານ ປ່ຽນແລ້ວອຸປະກອນອື່ນທີ່ເຂົ້າຢູ່ຈະຖືກອອກຈາກລະບົບ",
-                    "Used to sign in with your email and password. Changing it signs you out on your other devices.",
+                    "ใช้เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน ตอนเปลี่ยน ระบบจะถามว่าจะออกจากระบบอุปกรณ์อื่นหรือไม่",
+                    "ໃຊ້ເຂົ້າສູ່ລະບົບດ້ວຍອີເມວ ແລະ ລະຫັດຜ່ານ ຕອນປ່ຽນ ລະບົບຈະຖາມວ່າຈະອອກລະບົບອຸປະກອນອື່ນ ຫຼື ບໍ່",
+                    "Used to sign in with your email and password. When you change it, you choose whether your other devices are signed out.",
                   )
                 : t(
                     "คุณยังไม่มีรหัสผ่าน (เข้าด้วย Google อยู่) ตั้งรหัสผ่านเพื่อเข้าด้วยอีเมลได้ด้วย",
@@ -97,6 +110,42 @@ export default async function ProfilePage() {
                   )}
             </p>
             <ChangePasswordForm hasPassword={hasPassword} />
+          </section>
+
+          <section className={`${cardClass} p-6`}>
+            <h2 className="text-base font-semibold text-slate-900">{t("อุปกรณ์ที่เข้าสู่ระบบ", "ອຸປະກອນທີ່ເຂົ້າສູ່ລະບົບ", "Signed-in devices")}</h2>
+            <p className="mt-1 mb-4 text-sm text-slate-500">
+              {t(
+                "ทุกเบราว์เซอร์ที่ยังเข้าบัญชีนี้อยู่ ถ้าเห็นอุปกรณ์ที่ไม่รู้จัก ให้ออกจากระบบทุกอุปกรณ์อื่นแล้วเปลี่ยนรหัสผ่าน",
+                "ທຸກ browser ທີ່ຍັງເຂົ້າບັນຊີນີ້ຢູ່ ຖ້າເຫັນອຸປະກອນທີ່ບໍ່ຮູ້ຈັກ ໃຫ້ອອກທຸກອຸປະກອນອື່ນ ແລ້ວປ່ຽນລະຫັດຜ່ານ",
+                "Every browser still signed in to this account. If you see one you do not know, sign out the others and change your password.",
+              )}
+            </p>
+            {devices.length === 0 ? (
+              <p className="mb-4 text-sm text-slate-500">
+                {t(
+                  "การเข้าสู่ระบบครั้งนี้เกิดก่อนที่ระบบจะเก็บรายการอุปกรณ์ จะแสดงเมื่อเข้าสู่ระบบครั้งถัดไป",
+                  "ການເຂົ້າສູ່ລະບົບຄັ້ງນີ້ເກີດກ່ອນທີ່ລະບົບຈະເກັບລາຍການອຸປະກອນ ຈະສະແດງເມື່ອເຂົ້າສູ່ລະບົບຄັ້ງຕໍ່ໄປ",
+                  "This sign-in is from before devices were listed. It will appear after you next sign in.",
+                )}
+              </p>
+            ) : (
+              <ul className="mb-4 divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200 ring-inset">
+                {devices.map((device) => (
+                  <li key={device.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-900">{deviceLabel(device.userAgent)}</p>
+                      <p className="text-xs text-slate-500">
+                        {device.ip ? `${device.ip} · ` : ""}
+                        {t("ใช้งานล่าสุด", "ໃຊ້ງານຫຼ້າສຸດ", "Last active")} {formatDateTime(device.lastSeenAt, lang)}
+                      </p>
+                    </div>
+                    {device.id === user.sessionId && <Badge tone="green">{t("อุปกรณ์นี้", "ອຸປະກອນນີ້", "This device")}</Badge>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <SignOutOthersButton others={otherDevices} />
           </section>
         </div>
       </div>

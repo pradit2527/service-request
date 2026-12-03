@@ -48,6 +48,16 @@ export function SecurityPolicyForm({ policy, lockedNow }: { policy: SecurityPoli
         "After that the password is asked again. Applies to sign-ins from now on.",
       ),
     },
+    {
+      name: "idleMinutes",
+      label: t("ออกจากระบบเมื่อไม่ใช้งาน", "ອອກຈາກລະບົບເມື່ອບໍ່ໃຊ້ງານ", "Sign out when idle for"),
+      unit: t("นาที", "ນາທີ", "minutes"),
+      help: t(
+        "เตือนก่อน 1 นาที แล้วออกจากระบบ ใส่ 0 เพื่อปิด มีผลแม้ติ๊กจดจำการเข้าสู่ระบบ",
+        "ເຕືອນກ່ອນ 1 ນາທີ ແລ້ວອອກຈາກລະບົບ ໃສ່ 0 ເພື່ອປິດ ມີຜົນເຖິງແມ່ນຕິກຈື່ການເຂົ້າສູ່ລະບົບ",
+        "A one-minute warning, then signed out. 0 turns it off. Applies even with \"keep me signed in\".",
+      ),
+    },
   ];
 
   return (
@@ -64,7 +74,7 @@ export function SecurityPolicyForm({ policy, lockedNow }: { policy: SecurityPoli
           </p>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2">
           {fields.map((field) => {
             const [min, max] = SECURITY_POLICY_LIMITS[field.name];
             const error = errors[field.name];

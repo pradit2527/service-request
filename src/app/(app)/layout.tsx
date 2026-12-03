@@ -1,18 +1,23 @@
 import { AppShell, type NavItem } from "@/components/app-shell";
 import { requireSignedInUser } from "@/lib/dal";
-import { getT } from "@/lib/i18n-server";
+import { getI18n } from "@/lib/i18n-server";
 import { DEPARTMENT_HEAD_LABEL, ROLE_LABEL } from "@/lib/labels";
+import { notificationText } from "@/lib/notifications";
+import { listNotifications } from "@/lib/notify";
 import { canManageSystem, isManager, isStaff } from "@/lib/permissions";
 import { countMyTasks, countPendingApprovals } from "@/lib/queries";
+import { getSecurityPolicy } from "@/lib/security-policy-store";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Not requireUser(): someone with a temporary password still gets the menu and the profile page, where they replace it;
   // every other page sends them back there.
   const user = await requireSignedInUser();
-  const t = await getT();
-  const [pendingApprovals, myTasks] = await Promise.all([
+  const { t, lang } = await getI18n();
+  const [pendingApprovals, myTasks, policy, activity] = await Promise.all([
     isManager(user) ? countPendingApprovals(user) : 0,
     isStaff(user) ? countMyTasks(user.id) : 0,
+    getSecurityPolicy(),
+    listNotifications(user.id),
   ]);
 
   const items: NavItem[] = [
@@ -42,6 +47,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         roleLabel: user.canAssign ? `${t(ROLE_LABEL[user.role])} · ${t(DEPARTMENT_HEAD_LABEL)}` : t(ROLE_LABEL[user.role]),
       }}
       items={items}
+      security={{
+        idleMinutes: policy.idleMinutes,
+        unread: activity.unread,
+        notifications: activity.items.map((item) => ({ id: item.id, text: notificationText(item, lang), unread: item.readAt === null })),
+      }}
     >
       {children}
     </AppShell>

@@ -13,8 +13,10 @@ import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { ROLES } from "@/lib/labels";
 import { hashPassword } from "@/lib/password-hash";
+import { notifySecurity } from "@/lib/notify";
 import { canCreateUser, canModifyUser, canSetPassword, type ModifyUserResult } from "@/lib/permissions";
 import { safeReturn } from "@/lib/safe-return";
+import { revokeSessions } from "@/lib/session";
 import { departmentField, emailField, nameField, passwordField, phoneField } from "@/lib/user-fields";
 
 function checkInputMessage(t: Translate) {
@@ -282,7 +284,10 @@ export async function setTemporaryPassword(_prev: ActionState, formData: FormDat
       data: { passwordHash, mustChangePassword: true, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null },
     });
     await writeAudit(tx, actor.id, { action: "PASSWORD_RESET", entity: "USER", entityId: target.id, summary: target.email });
+    // Whoever is signed in as this person is signed out everywhere: the password they knew is gone.
+    await revokeSessions(target.id, "password_reset", null, tx);
   });
+  await notifySecurity(target.id, "password_reset_by_admin");
 
   revalidatePath(`/admin/users/${target.id}`);
   return { ok: true };

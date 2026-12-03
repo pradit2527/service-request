@@ -50,9 +50,9 @@ function GoogleLogo() {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+  searchParams: Promise<{ error?: string; next?: string; reason?: string }>;
 }) {
-  const { error, next } = await searchParams;
+  const { error, next, reason } = await searchParams;
   const t = await getT();
 
   const ERRORS: Record<string, string> = {
@@ -212,6 +212,16 @@ export default async function LoginPage({
           </p>
 
           <div className="mt-6 space-y-4">
+            {reason === "idle" && (
+              <p role="status" className="flex gap-2.5 rounded-xl bg-amber-50 px-3.5 py-3 text-sm text-amber-800 ring-1 ring-amber-200 ring-inset">
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                {t(
+                  "คุณถูกออกจากระบบเนื่องจากไม่ได้ใช้งานเป็นเวลานาน กรุณาเข้าสู่ระบบใหม่",
+                  "ທ່ານຖືກອອກຈາກລະບົບ ເນື່ອງຈາກບໍ່ໄດ້ໃຊ້ງານເປັນເວລາດົນ ກະລຸນາເຂົ້າສູ່ລະບົບໃໝ່",
+                  "You were signed out because nothing happened for a while. Please sign in again.",
+                )}
+              </p>
+            )}
             {error && ERRORS[error] && (
               <p role="alert" className="flex gap-2.5 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-700 ring-1 ring-red-200 ring-inset">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

@@ -12,7 +12,8 @@ import { lockedMessage } from "@/lib/login-messages";
 import { afterFailedLogin, isLocked, lockMinutesLeft } from "@/lib/login-rules";
 import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
-import { createSession } from "@/lib/session";
+import { notifySecurity } from "@/lib/notify";
+import { createSession, requestDevice, revokeSessions } from "@/lib/session";
 import { departmentField, passwordField, phoneField } from "@/lib/user-fields";
 
 // Role changes and user management live in admin-users.ts; this file is the signed-in user's own profile.
@@ -92,17 +93,50 @@ export async function changePassword(_prev: ActionState, formData: FormData): Pr
     }
   }
 
+  // The person chooses: sign out every other device (the default, recommended) or leave them signed in.
+  const keepOthers = formData.get("otherDevices") === "keep";
   const passwordHash = await hashPassword(parsed.data);
-  await db.$transaction(async (tx) => {
+  const signedOut = await db.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: user.id },
       data: { passwordHash, mustChangePassword: false, passwordChangedAt: now, failedLoginCount: 0, lockedUntil: null },
     });
     await writeAudit(tx, user.id, { action: "PASSWORD_CHANGED", entity: "USER", entityId: user.id, summary: user.email });
+    return keepOthers ? 0 : revokeSessions(user.id, "password_changed", user.sessionId, tx);
   });
 
-  // A fresh session for this browser: the change just ended every older one.
-  await createSession(user.id);
+  // A sign-in from before sessions were stored has no row to keep: it gets a fresh session, since the change just
+  // ended every one of those.
+  if (!user.sessionId) await createSession(user.id);
+  await notifySecurity(user.id, "password_changed", { ...(await requestDevice()), detail: signedOut });
   revalidatePath("/profile");
-  return { ok: true };
+  return {
+    ok: true,
+    info: keepOthers
+      ? t("เปลี่ยนรหัสผ่านสำเร็จ อุปกรณ์อื่นยังอยู่ในระบบ", "ປ່ຽນລະຫັດຜ່ານສຳເລັດ ອຸປະກອນອື່ນຍັງຢູ່ໃນລະບົບ", "Password changed. Your other devices stay signed in.")
+      : t(
+          `เปลี่ยนรหัสผ่านสำเร็จ ออกจากระบบ ${signedOut} อุปกรณ์อื่นแล้ว`,
+          `ປ່ຽນລະຫັດຜ່ານສຳເລັດ ອອກລະບົບ ${signedOut} ອຸປະກອນອື່ນແລ້ວ`,
+          `Password changed. ${signedOut} other ${signedOut === 1 ? "device" : "devices"} signed out.`,
+        ),
+  };
+}
+
+/** Signs the account out on every device except this one. */
+export async function signOutOtherDevices(): Promise<ActionState> {
+  const { t } = await getI18n();
+  const user = await requireSignedInUser();
+  const signedOut = await revokeSessions(user.id, "signed_out_by_user", user.sessionId);
+  if (signedOut > 0) await notifySecurity(user.id, "sessions_signed_out", { ...(await requestDevice()), detail: signedOut });
+  revalidatePath("/profile");
+  return {
+    ok: true,
+    info: t(`ออกจากระบบ ${signedOut} อุปกรณ์อื่นแล้ว`, `ອອກລະບົບ ${signedOut} ອຸປະກອນອື່ນແລ້ວ`, `${signedOut} other ${signedOut === 1 ? "device" : "devices"} signed out`),
+  };
+}
+
+/** Opening "recent activity" marks everything in it as read. */
+export async function markNotificationsRead(): Promise<void> {
+  const user = await requireSignedInUser();
+  await db.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
 }

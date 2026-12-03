@@ -3,7 +3,8 @@ import type { NextRequest } from "next/server";
 import { isAllowedAccount, appUrl } from "@/lib/env";
 import { completeSignIn } from "@/lib/google";
 import { OAUTH_COOKIE, SESSION_COOKIE, verifyOAuthState } from "@/lib/jwt";
-import { newSessionToken, sessionCookieOptions } from "@/lib/session";
+import { openSession, requestDevice, sessionCookieOptions } from "@/lib/session";
+import { notifySecurity } from "@/lib/notify";
 import { signInGoogleUser } from "@/lib/users";
 
 export async function GET(request: NextRequest) {
@@ -35,7 +36,8 @@ export async function GET(request: NextRequest) {
   if (!result.ok) return fail(result.reason);
 
   const response = redirectTo(saved.next);
-  const session = await newSessionToken(result.userId);
+  const session = await openSession(result.userId);
   response.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.maxAgeSeconds));
+  await notifySecurity(result.userId, "login_success", await requestDevice());
   return response;
 }
