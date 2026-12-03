@@ -17,6 +17,7 @@ export type UserFormInitial = {
   phone: string;
   isActive: boolean;
   canCloseRequests: boolean;
+  canAssignRequests: boolean;
 };
 
 /**
@@ -64,6 +65,7 @@ export function UserForm({
           <input type="hidden" name="role" value={initial.role} />
           {initial.isActive && <input type="hidden" name="isActive" value="on" />}
           {initial.canCloseRequests && <input type="hidden" name="canCloseRequests" value="on" />}
+          {initial.canAssignRequests && <input type="hidden" name="canAssignRequests" value="on" />}
         </>
       )}
 
@@ -208,6 +210,30 @@ export function UserForm({
             </label>
           </div>
         )}
+
+        <div className="sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              name={roleLocked ? undefined : "canAssignRequests"}
+              defaultChecked={initial?.canAssignRequests}
+              disabled={roleLocked}
+              className={checkbox}
+            />
+            {t(
+              "หัวหน้าแผนก (มอบหมายงานให้ทีม IT และรับงานเองได้)",
+              "ຫົວໜ້າພະແນກ (ມອບໝາຍວຽກໃຫ້ທີມ IT ແລະ ຮັບວຽກເອງໄດ້)",
+              "Department head (assigns work to the IT team and can take it themselves)",
+            )}
+          </label>
+          <p className={helpTextClass}>
+            {t(
+              "เฉพาะหัวหน้าแผนกเท่านั้นที่เลือกผู้รับผิดชอบของคำขอได้ และรับงานเองได้ไม่ว่ามีบทบาทใด พนักงานไอทีคนอื่นเริ่มดำเนินการได้หลังถูกมอบหมายแล้วเท่านั้น",
+              "ສະເພາະຫົວໜ້າພະແນກເທົ່ານັ້ນທີ່ເລືອກຜູ້ຮັບຜິດຊອບຂອງຄຳຂໍໄດ້ ແລະ ຮັບວຽກເອງໄດ້ບໍ່ວ່າຈະມີບົດບາດໃດ ພະນັກງານໄອທີຄົນອື່ນເລີ່ມດຳເນີນການໄດ້ຫຼັງຈາກຖືກມອບໝາຍແລ້ວເທົ່ານັ້ນ",
+              "Only a department head can choose who takes a request, and can take one themselves whatever their role. Everyone else of the IT team can start the work only once it is assigned to them.",
+            )}
+          </p>
+        </div>
 
         <div className="sm:col-span-2">
           <label className="flex items-center gap-2 text-sm text-slate-700">

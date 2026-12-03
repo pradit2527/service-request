@@ -20,8 +20,8 @@ describe("roles", () => {
 
   it("names the manager role after what it does", () => {
     expect(ROLE_LABEL.MANAGER).toEqual({
-      th: "หัวหน้างาน · ผู้อนุมัติ",
-      lo: "ຫົວໜ້າ · ຜູ້ອະນຸມັດ",
+      th: "ผู้อนุมัติคำขอ",
+      lo: "ຜູ້ອະນຸມັດຄຳຂໍ",
       en: "Manager · Approver",
     });
   });

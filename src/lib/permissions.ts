@@ -14,12 +14,19 @@ import {
  * `actingFor` lists the managers who are away and have named this person to approve in their place right now
  * (see delegation-rules.ts). It is loaded with the user on every request, so a stand-in ends the moment the period does.
  * `canClose` says this person may mark a request as completed (see canCloseRequests).
+ * `canAssign` says this person is a department head: they hand requests to the IT team and can take one themselves
+ * (see canAssignRequests and isStaff).
  */
-export type Viewer = { id: string; role: Role; actingFor?: readonly string[]; canClose?: boolean };
-export type RequestRef = { requesterId: string; status: RequestStatus; approverId?: string | null };
+export type Viewer = { id: string; role: Role; actingFor?: readonly string[]; canClose?: boolean; canAssign?: boolean };
+export type RequestRef = { requesterId: string; status: RequestStatus; approverId?: string | null; assigneeId?: string | null };
 
+/**
+ * The IT team: IT staff, administrators, and the department heads (people given the right to assign work, whatever
+ * their role). A department head hands requests to the team and can take one themselves, so everything the IT team
+ * can see and do on a request is open to them too.
+ */
 export function isStaff(viewer: Viewer): boolean {
-  return viewer.role === "IT_STAFF" || viewer.role === "ADMIN";
+  return viewer.role === "IT_STAFF" || viewer.role === "ADMIN" || viewer.canAssign === true;
 }
 
 export function isAdmin(viewer: Viewer): boolean {
@@ -155,15 +162,39 @@ export function isReadyToClose(status: RequestStatus): boolean {
 }
 
 /**
+ * A department head: the right to hand a request to someone of the IT team, or to take it themselves. It is given to
+ * named people in system management, not to a role, so one person can be an approver and a department head at once.
+ * The rest of the IT team does not pick its own work.
+ */
+export function canAssignRequests(viewer: Viewer): boolean {
+  return viewer.canAssign === true;
+}
+
+/**
+ * Whether this member of the IT team may work on the request (start it, ask for information, put it on hold, reject
+ * it): the person it was assigned to, or a department head, who could assign it to themselves anyway.
+ */
+export function canWorkOnRequest(viewer: Viewer, request: Pick<RequestRef, "assigneeId">): boolean {
+  if (!isStaff(viewer)) return false;
+  return canAssignRequests(viewer) || (!!request.assigneeId && request.assigneeId === viewer.id);
+}
+
+/** True when a member of the IT team is kept from working on a request only because it was not assigned to them. */
+export function isWaitingForAssignment(viewer: Viewer, request: Pick<RequestRef, "assigneeId" | "status">): boolean {
+  return isStaff(viewer) && !canWorkOnRequest(viewer, request) && staffNextStatuses(request.status).some((to) => to !== "COMPLETED");
+}
+
+/**
  * Statuses this viewer may move the request to.
  * Separation of duties: IT staff cannot approve or reject their own request (admins can).
- * Completing is only for the people who may close requests; someone outside the IT team who may close gets that one
- * move and nothing else.
+ * The IT team works only on what was assigned to them (canWorkOnRequest). Completing is only for the people who may
+ * close requests, whoever the request was assigned to; someone who may close but may not work on the request gets
+ * that one move and nothing else.
  */
 export function allowedStatusChanges(viewer: Viewer, request: RequestRef): RequestStatus[] {
   const mayClose = canCloseRequests(viewer);
   const next = staffNextStatuses(request.status).filter((to) => to !== "COMPLETED" || mayClose);
-  if (!isStaff(viewer)) return next.filter((to) => to === "COMPLETED");
+  if (!canWorkOnRequest(viewer, request)) return next.filter((to) => to === "COMPLETED");
   const own = request.requesterId === viewer.id && !isAdmin(viewer);
   return next.filter((to) => !(own && DECISION_STATUSES.includes(to)));
 }

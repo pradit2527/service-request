@@ -1,7 +1,7 @@
 import { AppShell, type NavItem } from "@/components/app-shell";
 import { requireSignedInUser } from "@/lib/dal";
 import { getT } from "@/lib/i18n-server";
-import { ROLE_LABEL } from "@/lib/labels";
+import { DEPARTMENT_HEAD_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { canManageSystem, isManager, isStaff } from "@/lib/permissions";
 import { countMyTasks, countPendingApprovals } from "@/lib/queries";
 
@@ -35,7 +35,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <AppShell user={{ name: user.name, email: user.email, roleLabel: t(ROLE_LABEL[user.role]) }} items={items}>
+    <AppShell
+      user={{
+        name: user.name,
+        email: user.email,
+        roleLabel: user.canAssign ? `${t(ROLE_LABEL[user.role])} · ${t(DEPARTMENT_HEAD_LABEL)}` : t(ROLE_LABEL[user.role]),
+      }}
+      items={items}
+    >
       {children}
     </AppShell>
   );

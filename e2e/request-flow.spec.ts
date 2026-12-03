@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PEOPLE, fileConsultation, openAs } from "./helpers";
 
-// One request followed through the whole workflow: the employee files it, the manager approves it, the IT team
-// does the work, and the employee sees it completed. The steps depend on each other, so they run in order.
+// One request followed through the whole workflow: the employee files it, the manager approves it, a department head
+// hands it to a member of the IT team, who does the work and completes it, and the employee sees it completed. The steps depend on each other, so they run in order.
 test.describe.serial("a request from filing to completion", () => {
   const subject = `E2E consultation ${Date.now()}`;
   let requestPath = "";
@@ -29,7 +29,30 @@ test.describe.serial("a request from filing to completion", () => {
     await page.context().close();
   });
 
-  test("the IT team takes it on and completes it", async ({ browser }) => {
+  test("the IT team cannot take it on before it is assigned to them", async ({ browser }) => {
+    const page = await openAs(browser, "it");
+    await page.goto(requestPath);
+
+    await expect(page.getByText(/This request is not assigned to you/)).toBeVisible();
+    await expect(page.locator("#to")).toHaveCount(0);
+    await expect(page.locator("#assigneeId")).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test("a department head hands it to a member of the IT team", async ({ browser }) => {
+    const page = await openAs(browser, "admin");
+    await page.goto(requestPath);
+
+    const choice = page.locator("#assigneeId");
+    const value = await choice.locator("option", { hasText: PEOPLE.it }).first().getAttribute("value");
+    expect(value, "the IT team member is offered as assignee").toBeTruthy();
+    await choice.selectOption(value!);
+    await page.getByRole("button", { name: "Save assignee" }).click();
+    await expect(page.getByText(new RegExp(`assigned to ${PEOPLE.it}`))).toBeVisible();
+    await page.context().close();
+  });
+
+  test("the IT team member it was assigned to does the work and completes it", async ({ browser }) => {
     const page = await openAs(browser, "it");
     await page.goto(requestPath);
 

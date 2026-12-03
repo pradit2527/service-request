@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildTransferFile, parseTransferFile, planImport, type TransferUser } from "./users-transfer";
 
-const alex: TransferUser = { email: "alex@aidc.test", name: "Alex", department: "AI", phone: null, role: "IT_STAFF", isActive: true, canCloseRequests: true };
-const boss: TransferUser = { email: "boss@aidc.test", name: "The Boss", department: null, phone: "02-123 4567", role: "ADMIN", isActive: true, canCloseRequests: false };
+const alex: TransferUser = { email: "alex@aidc.test", name: "Alex", department: "AI", phone: null, role: "IT_STAFF", isActive: true, canCloseRequests: true, canAssignRequests: false };
+const boss: TransferUser = { email: "boss@aidc.test", name: "The Boss", department: null, phone: "02-123 4567", role: "ADMIN", isActive: true, canCloseRequests: false, canAssignRequests: true };
 
 describe("buildTransferFile and parseTransferFile", () => {
   it("round-trips people, sorted by email", () => {
@@ -27,14 +27,14 @@ describe("buildTransferFile and parseTransferFile", () => {
     });
     expect(parseTransferFile(text)).toEqual({
       ok: true,
-      users: [{ email: "alex@aidc.test", name: "Alex", department: null, phone: null, role: "EMPLOYEE", isActive: false, canCloseRequests: false }],
+      users: [{ email: "alex@aidc.test", name: "Alex", department: null, phone: null, role: "EMPLOYEE", isActive: false, canCloseRequests: false, canAssignRequests: false }],
     });
   });
 
-  it("reads a file from before the right to close requests existed as nobody having it", () => {
+  it("reads a file from before the rights to close requests and to assign work existed as nobody having them", () => {
     const oldAlex = { email: alex.email, name: alex.name, department: alex.department, phone: alex.phone, role: alex.role, isActive: alex.isActive };
     const text = JSON.stringify({ format: "service-request-users", version: 1, users: [oldAlex] });
-    expect(parseTransferFile(text)).toEqual({ ok: true, users: [{ ...alex, canCloseRequests: false }] });
+    expect(parseTransferFile(text)).toEqual({ ok: true, users: [{ ...alex, canCloseRequests: false, canAssignRequests: false }] });
   });
 
   it("refuses a right to close requests that is not true or false", () => {
@@ -42,6 +42,13 @@ describe("buildTransferFile and parseTransferFile", () => {
     const result = parseTransferFile(text);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error).toContain("canCloseRequests");
+  });
+
+  it("refuses a right to assign work that is not true or false", () => {
+    const text = JSON.stringify({ format: "service-request-users", version: 1, users: [{ ...alex, canAssignRequests: 1 }] });
+    const result = parseTransferFile(text);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toContain("canAssignRequests");
   });
 
   it("reads a temporary password that is typed into a file by hand for a new person", () => {

@@ -2,7 +2,7 @@
 // into the file, how a file is read back, and which people an import creates. Pure module, so it is unit-testable.
 //
 // An export holds only who a person is: email, name, department, phone, role, active or not, and whether they may close
-// requests (a file written before that existed has no such field, which reads as "may not"). Never a password, a Google
+// requests or assign work (a file written before those existed has no such fields, which reads as "may not"). Never a password, a Google
 // link or a sign-in counter. The people an import creates have no password until an administrator or the person sets
 // one, unless the file was edited by hand to give a new person a `temporaryPassword`: the import stores only its hash
 // and makes the person choose their own at the first sign-in. That field is never written by an export.
@@ -25,6 +25,7 @@ export type TransferUser = {
   role: Role;
   isActive: boolean;
   canCloseRequests: boolean;
+  canAssignRequests: boolean;
   /** Only ever typed into a file by hand, for someone the import is about to create. */
   temporaryPassword?: string;
 };
@@ -38,6 +39,10 @@ const userSchema = z.object({
   isActive: z.boolean({ error: "isActive must be true or false" }),
   canCloseRequests: z
     .boolean({ error: "canCloseRequests must be true or false" })
+    .nullish()
+    .transform((value) => value ?? false),
+  canAssignRequests: z
+    .boolean({ error: "canAssignRequests must be true or false" })
     .nullish()
     .transform((value) => value ?? false),
   temporaryPassword: passwordField(t).nullish().transform((value) => value ?? undefined),
@@ -54,6 +59,7 @@ export function buildTransferFile(users: readonly TransferUser[], now: Date): st
       role: user.role,
       isActive: user.isActive,
       canCloseRequests: user.canCloseRequests,
+      canAssignRequests: user.canAssignRequests,
     }))
     .sort((a, b) => (a.email < b.email ? -1 : a.email > b.email ? 1 : 0));
   return `${JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now.toISOString(), users: people }, null, 2)}\n`;

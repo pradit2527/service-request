@@ -90,12 +90,16 @@ export const WORKFLOW_STAGES: readonly WorkflowStage[] = [
     actor: "IT",
     title: l("รอ IT รับงาน", "ລໍ IT ຮັບວຽກ", "In the IT queue"),
     summary: l(
-      "คำขอที่อนุมัติแล้วเข้าคิวทีม IT รอมอบหมายผู้รับผิดชอบ",
-      "ຄຳຂໍທີ່ອະນຸມັດແລ້ວເຂົ້າຄິວທີມ IT ລໍມອບໝາຍຜູ້ຮັບຜິດຊອບ",
-      "Approved requests wait in the IT queue for someone to take them on",
+      "คำขอที่อนุมัติแล้วเข้าคิวทีม IT รอหัวหน้าแผนกเลือกผู้รับผิดชอบ",
+      "ຄຳຂໍທີ່ອະນຸມັດແລ້ວເຂົ້າຄິວທີມ IT ລໍຫົວໜ້າພະແນກເລືອກຜູ້ຮັບຜິດຊອບ",
+      "Approved requests wait in the IT queue until a department head chooses who takes them",
     ),
     steps: [
-      l("มอบหมายผู้รับผิดชอบ", "ມອບໝາຍຜູ້ຮັບຜິດຊອບ", "Assign someone to it"),
+      l(
+        "หัวหน้าแผนกมอบหมายงานให้พนักงานไอที หรือรับงานเอง พนักงานไอทีรับเรื่องเองไม่ได้",
+        "ຫົວໜ້າພະແນກມອບໝາຍວຽກໃຫ້ພະນັກງານໄອທີ ຫຼື ຮັບວຽກເອງ ພະນັກງານໄອທີຮັບເລື່ອງເອງບໍ່ໄດ້",
+        "A department head assigns it to IT staff or takes it themselves; IT staff cannot take a request themselves",
+      ),
       l("การตอบรับครั้งแรกหยุดนาฬิกา SLA ตอบรับ", "ການຕອບຮັບຄັ້ງທຳອິດຢຸດໂມງ SLA ຕອບຮັບ", "The first response stops the response clock"),
     ],
   },

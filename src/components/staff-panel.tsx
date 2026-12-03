@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { assignRequest, changeSlaTier, changeStatus, reassignApprover } from "@/app/actions/requests";
+import { changeSlaTier, changeStatus, reassignApprover } from "@/app/actions/requests";
+import { AssignForm } from "@/components/assign-form";
 import { useT } from "@/components/lang-provider";
 import { l, type Localized } from "@/lib/i18n";
 import { SLA_TIERS, SLA_TIER_DEF, type SlaTier } from "@/lib/sla";
@@ -32,6 +33,9 @@ export function StaffPanel({
   approverId,
   approvers,
   closerNames,
+  canAssign,
+  assigneeName,
+  assignerNames,
 }: {
   requestId: string;
   status: RequestStatus;
@@ -44,6 +48,11 @@ export function StaffPanel({
   approvers: Person[];
   /** The request is ready to be closed but this person may not close it: the people who can. Null otherwise. */
   closerNames: string[] | null;
+  /** Whether this person is a department head, who assigns the request; everybody else only sees who has it. */
+  canAssign: boolean;
+  assigneeName: string | null;
+  /** This person cannot work on the request because it was not assigned to them: the department heads. Null otherwise. */
+  assignerNames: string[] | null;
 }) {
   const t = useT();
 
@@ -65,7 +74,7 @@ export function StaffPanel({
       ) : (
         <>
           {/* Remount when the available transitions change so the select resets to a valid option. */}
-          <StatusForm key={allowedStatuses.join(",")} requestId={requestId} allowed={allowedStatuses} />
+          <StatusForm key={allowedStatuses.join(",")} requestId={requestId} allowed={allowedStatuses} waitingFor={assignerNames} />
           {closerNames && (
             <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
               {closerNames.length > 0
@@ -82,7 +91,17 @@ export function StaffPanel({
             </p>
           )}
           <hr className="border-slate-100" />
-          <AssignForm key={assigneeId ?? "none"} requestId={requestId} assigneeId={assigneeId} staff={staff} currentUserId={currentUserId} />
+          {canAssign ? (
+            <AssignForm key={assigneeId ?? "none"} requestId={requestId} assigneeId={assigneeId} staff={staff} currentUserId={currentUserId} />
+          ) : (
+            <div>
+              <p className={labelClass}>{t("ผู้รับผิดชอบ", "ຜູ້ຮັບຜິດຊອບ", "Assignee")}</p>
+              <p className="text-sm text-slate-900">
+                {assigneeName ?? t("ยังไม่มอบหมาย", "ຍັງບໍ່ໄດ້ມອບໝາຍ", "Unassigned")}
+                {assigneeId === currentUserId ? t(" (ฉัน)", " (ຂ້ອຍ)", " (me)") : ""}
+              </p>
+            </div>
+          )}
         </>
       )}
 
@@ -92,10 +111,28 @@ export function StaffPanel({
   );
 }
 
-function StatusForm({ requestId, allowed }: { requestId: string; allowed: RequestStatus[] }) {
+function StatusForm({ requestId, allowed, waitingFor }: { requestId: string; allowed: RequestStatus[]; waitingFor: string[] | null }) {
   const t = useT();
   const [state, action, pending] = useActionState(changeStatus, undefined);
   const [to, setTo] = useState<RequestStatus | "">(allowed[0] ?? "");
+
+  if (allowed.length === 0 && waitingFor) {
+    return (
+      <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+        {waitingFor.length > 0
+          ? t(
+              `คำขอนี้ยังไม่ได้มอบหมายให้คุณ คุณดำเนินการได้เมื่อหัวหน้าแผนกมอบหมายให้คุณ หัวหน้าแผนก: ${waitingFor.join(", ")}`,
+              `ຄຳຂໍນີ້ຍັງບໍ່ໄດ້ມອບໝາຍໃຫ້ທ່ານ ທ່ານດຳເນີນການໄດ້ເມື່ອຫົວໜ້າພະແນກມອບໝາຍໃຫ້ທ່ານ ຫົວໜ້າພະແນກ: ${waitingFor.join(", ")}`,
+              `This request is not assigned to you. You can work on it once a department head assigns it to you. Department heads: ${waitingFor.join(", ")}`,
+            )
+          : t(
+              "คำขอนี้ยังไม่ได้มอบหมายให้คุณ และยังไม่มีใครเป็นหัวหน้าแผนก ให้ผู้ดูแลระบบกำหนดในเมนูจัดการผู้ใช้",
+              "ຄຳຂໍນີ້ຍັງບໍ່ໄດ້ມອບໝາຍໃຫ້ທ່ານ ແລະ ຍັງບໍ່ມີໃຜເປັນຫົວໜ້າພະແນກ ໃຫ້ຜູ້ດູແລລະບົບກຳນົດໃນເມນູຈັດການຜູ້ໃຊ້",
+              "This request is not assigned to you, and nobody is a department head yet. An administrator sets this under user management.",
+            )}
+      </p>
+    );
+  }
 
   if (allowed.length === 0) {
     return (
@@ -161,57 +198,6 @@ function StatusForm({ requestId, allowed }: { requestId: string; allowed: Reques
       <button type="submit" disabled={pending} className={`${btnPrimary} w-full`}>
         {pending ? t("กำลังบันทึก...", "ກຳລັງບັນທຶກ...", "Saving...") : t("บันทึกสถานะ", "ບັນທຶກສະຖານະ", "Save status")}
       </button>
-    </form>
-  );
-}
-
-function AssignForm({
-  requestId,
-  assigneeId,
-  staff,
-  currentUserId,
-}: {
-  requestId: string;
-  assigneeId: string | null;
-  staff: Person[];
-  currentUserId: string;
-}) {
-  const t = useT();
-  const [state, action, pending] = useActionState(assignRequest, undefined);
-  const [value, setValue] = useState(assigneeId ?? "");
-
-  return (
-    <form onSubmit={submitWithoutReset(action)} className="space-y-3">
-      <input type="hidden" name="requestId" value={requestId} />
-      <div>
-        <label htmlFor="assigneeId" className={labelClass}>
-          {t("ผู้รับผิดชอบ", "ຜູ້ຮັບຜິດຊອບ", "Assignee")}
-        </label>
-        <select id="assigneeId" name="assigneeId" value={value} onChange={(e) => setValue(e.target.value)} className={inputClass}>
-          <option value="">{t("ยังไม่มอบหมาย", "ຍັງບໍ່ໄດ້ມອບໝາຍ", "Unassigned")}</option>
-          {staff.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {s.id === currentUserId ? t(" (ฉัน)", " (ຂ້ອຍ)", " (me)") : ""}
-            </option>
-          ))}
-        </select>
-      </div>
-      {state?.error && (
-        <p role="alert" className={errorTextClass}>
-          {state.error}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={pending} className={`${btnSecondary} flex-1 whitespace-nowrap`}>
-          {pending ? t("กำลังบันทึก...", "ກຳລັງບັນທຶກ...", "Saving...") : t("บันทึกผู้รับผิดชอบ", "ບັນທຶກຜູ້ຮັບຜິດຊອບ", "Save assignee")}
-        </button>
-        {value !== currentUserId && (
-          <button type="button" onClick={() => setValue(currentUserId)} className={`${btnSecondary} whitespace-nowrap`}>
-            {t("รับเรื่องเอง", "ຮັບເລື່ອງເອງ", "Assign to me")}
-          </button>
-        )}
-      </div>
     </form>
   );
 }

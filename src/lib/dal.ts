@@ -25,6 +25,8 @@ export type CurrentUser = {
   actingFor: string[];
   /** May mark a request as completed (see permissions.ts). Read on every request, so it applies at once. */
   canClose: boolean;
+  /** May hand a request to someone of the IT team (see permissions.ts). Read on every request, so it applies at once. */
+  canAssign: boolean;
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -45,6 +47,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       mustChangePassword: true,
       passwordChangedAt: true,
       canCloseRequests: true,
+      canAssignRequests: true,
     },
   });
   // Changing a password ends every session opened before it.
@@ -72,6 +75,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     mustChangePassword: row.mustChangePassword,
     actingFor: standingIn.map((delegation) => delegation.managerId),
     canClose: row.canCloseRequests,
+    canAssign: row.canAssignRequests,
   };
 });
 

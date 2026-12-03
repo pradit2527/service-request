@@ -16,11 +16,17 @@ export const ROLES = ["EMPLOYEE", "MANAGER", "IT_STAFF", "ADMIN"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, Localized> = {
-  EMPLOYEE: l("พนักงาน", "ພະນັກງານ", "Employee"),
-  MANAGER: l("หัวหน้างาน · ผู้อนุมัติ", "ຫົວໜ້າ · ຜູ້ອະນຸມັດ", "Manager · Approver"),
-  IT_STAFF: l("ทีม IT", "ທີມ IT", "IT team"),
+  EMPLOYEE: l("ผู้ใช้งานทั่วไป", "ຜູ້ໃຊ້ງານທົ່ວໄປ", "Employee"),
+  MANAGER: l("ผู้อนุมัติคำขอ", "ຜູ້ອະນຸມັດຄຳຂໍ", "Manager · Approver"),
+  IT_STAFF: l("พนักงานไอที", "ພະນັກງານໄອທີ", "IT team"),
   ADMIN: l("ผู้ดูแลระบบ", "ຜູ້ດູແລລະບົບ", "Administrator"),
 };
+
+/**
+ * Not a role but a right next to one (permissions.ts, canAssignRequests): the person who hands requests to the IT team
+ * and can take one themselves. Shown after the role, as in "Manager · Approver · Department head".
+ */
+export const DEPARTMENT_HEAD_LABEL: Localized = l("หัวหน้าแผนก", "ຫົວໜ້າພະແນກ", "Department head");
 
 // What each role can do, shown to admins on the user management page.
 export const ROLE_DESCRIPTION: Record<Role, Localized> = {
@@ -35,9 +41,9 @@ export const ROLE_DESCRIPTION: Record<Role, Localized> = {
     "Everything an employee can do, and the only role that can approve or reject requests where the requester chose them as approver; also manages users, requests and knowledge base articles in system management (except administrator accounts)",
   ),
   IT_STAFF: l(
-    "ดูคำขอทั้งหมด เปลี่ยนสถานะ มอบหมาย ปรับระดับ SLA และเขียนบทความฐานความรู้ อนุมัติแทนหัวหน้าไม่ได้ และปิดงานได้เฉพาะคนที่ได้รับสิทธิ์ปิดงาน",
-    "ເບິ່ງຄຳຂໍທັງໝົດ ປ່ຽນສະຖານະ ມອບໝາຍ ປັບລະດັບ SLA ແລະ ຂຽນບົດຄວາມຖານຄວາມຮູ້ ອະນຸມັດແທນຫົວໜ້າບໍ່ໄດ້ ແລະ ປິດວຽກໄດ້ສະເພາະຄົນທີ່ໄດ້ຮັບສິດປິດວຽກ",
-    "See all requests, change status, assign, adjust the SLA tier and write knowledge base articles; cannot approve on a manager's behalf, and can close a request only if given the right to close requests",
+    "ดูคำขอทั้งหมด ดำเนินการคำขอที่หัวหน้าแผนกมอบหมายให้ตน ปรับระดับ SLA และเขียนบทความฐานความรู้ รับงานเองไม่ได้ อนุมัติแทนผู้อนุมัติไม่ได้ และปิดงานได้เฉพาะคนที่ได้รับสิทธิ์ปิดงาน",
+    "ເບິ່ງຄຳຂໍທັງໝົດ ດຳເນີນການຄຳຂໍທີ່ຫົວໜ້າພະແນກມອບໝາຍໃຫ້ຕົນ ປັບລະດັບ SLA ແລະ ຂຽນບົດຄວາມຖານຄວາມຮູ້ ຮັບວຽກເອງບໍ່ໄດ້ ອະນຸມັດແທນຜູ້ອະນຸມັດບໍ່ໄດ້ ແລະ ປິດວຽກໄດ້ສະເພາະຄົນທີ່ໄດ້ຮັບສິດປິດວຽກ",
+    "See all requests, work on the requests a department head assigned to them, adjust the SLA tier and write knowledge base articles; cannot take a request themselves or approve on a manager's behalf, and can close a request only if given the right to close requests",
   ),
   ADMIN: l(
     "ทำได้เหมือนทีม IT และจัดการระบบได้ทั้งหมด รวมถึงตั้งหรือถอดสิทธิ์ผู้ดูแลระบบ อนุมัติแทนหัวหน้าไม่ได้",

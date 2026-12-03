@@ -14,6 +14,7 @@ import { selectedIds } from "@/lib/bulk-select";
 import { formatDate } from "@/lib/labels";
 import {
   allowedStatusChanges,
+  canAssignRequests,
   canCancelRequest,
   canCloseRequests,
   canComment,
@@ -22,6 +23,7 @@ import {
   canViewRequest,
   isStandingIn,
   isStaff,
+  isWaitingForAssignment,
 } from "@/lib/permissions";
 import { counterKey, currentYearBangkok, formatRequestNo, todayBangkok } from "@/lib/request-number";
 import { REQUEST_TYPE_DEFS, isRequestType, validateDetails } from "@/lib/request-types";
@@ -372,6 +374,15 @@ export async function changeStatus(_prev: ActionState, formData: FormData): Prom
         ),
       };
     }
+    if (to !== "COMPLETED" && isWaitingForAssignment(user, request)) {
+      return {
+        error: t(
+          "คำขอนี้ยังไม่ได้มอบหมายให้คุณ รอหัวหน้าแผนกมอบหมายให้ก่อน",
+          "ຄຳຂໍນີ້ຍັງບໍ່ໄດ້ມອບໝາຍໃຫ້ທ່ານ ລໍຖ້າຫົວໜ້າພະແນກມອບໝາຍໃຫ້ກ່ອນ",
+          "This request is not assigned to you. Wait until a department head assigns it to you",
+        ),
+      };
+    }
     return { error: t("ไม่สามารถเปลี่ยนเป็นสถานะนี้ได้", "ບໍ່ສາມາດປ່ຽນເປັນສະຖານະນີ້ໄດ້", "Cannot change to this status") };
   }
   if (NOTE_REQUIRED_STATUSES.includes(to) && !note) {
@@ -387,8 +398,9 @@ export async function changeStatus(_prev: ActionState, formData: FormData): Prom
   }
 
   const now = new Date();
-  // Only someone of the IT team becomes the assignee; a manager who closes a request does not.
-  const autoAssign = request.assigneeId === null && isStaff(user);
+  // Nobody takes a request by changing its status. The one exception is a department head who acts on a request
+  // nobody has yet: they could have assigned it to themselves, so it becomes theirs.
+  const autoAssign = request.assigneeId === null && canAssignRequests(user);
   const patch = slaPatchForStatusChange({
     tier: request.slaTier,
     createdAt: request.createdAt,
@@ -438,7 +450,7 @@ export async function changeStatus(_prev: ActionState, formData: FormData): Prom
 }
 
 // ---------------------------------------------------------------------------------------------
-// Assignment, approver and SLA tier (IT staff)
+// Assignment (department heads), approver and SLA tier (IT team)
 // ---------------------------------------------------------------------------------------------
 
 const assignSchema = z.object({
@@ -448,7 +460,9 @@ const assignSchema = z.object({
 
 export async function assignRequest(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { t } = await getI18n();
-  const user = await requireStaff();
+  // Not a matter of role: canAssignRequests() below decides, so only a department head can assign, and a member of
+  // the IT team who is not one cannot, not even to themselves.
+  const user = await requireUser();
 
   const parsed = assignSchema.safeParse({
     requestId: formData.get("requestId") ?? "",
@@ -459,14 +473,31 @@ export async function assignRequest(_prev: ActionState, formData: FormData): Pro
 
   const request = await db.serviceRequest.findFirst({
     where: { id: requestId, deletedAt: null },
-    select: { id: true, status: true, firstResponseAt: true, assigneeId: true, assignee: { select: { name: true } } },
+    select: {
+      id: true,
+      status: true,
+      requesterId: true,
+      approverId: true,
+      firstResponseAt: true,
+      assigneeId: true,
+      assignee: { select: { name: true } },
+    },
   });
-  if (!request) return { error: notFoundMessage(t) };
+  if (!request || !canViewRequest(user, request)) return { error: notFoundMessage(t) };
+  if (!canAssignRequests(user)) {
+    return {
+      error: t(
+        "คุณไม่มีสิทธิ์มอบหมายงาน ให้หัวหน้าแผนกเป็นผู้มอบหมาย",
+        "ທ່ານບໍ່ມີສິດມອບໝາຍວຽກ ໃຫ້ຫົວໜ້າພະແນກເປັນຜູ້ມອບໝາຍ",
+        "You are not allowed to assign work. Ask a department head",
+      ),
+    };
+  }
 
   let assigneeName: string | null = null;
   if (assigneeId) {
     const assignee = await db.user.findFirst({
-      where: { id: assigneeId, isActive: true, role: { in: ["IT_STAFF", "ADMIN"] } },
+      where: { id: assigneeId, isActive: true, OR: [{ role: { in: ["IT_STAFF", "ADMIN"] } }, { canAssignRequests: true }] },
       select: { name: true },
     });
     if (!assignee) {

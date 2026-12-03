@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allowedStatusChanges,
+  canAssignRequests,
   canCancelRequest,
   canCloseRequests,
   canComment,
@@ -16,9 +17,11 @@ import {
   canPostInternalNote,
   canSetPassword,
   canViewRequest,
+  canWorkOnRequest,
   isManager,
   isStandingIn,
   isStaff,
+  isWaitingForAssignment,
   type Viewer,
 } from "./permissions";
 
@@ -173,26 +176,98 @@ describe("changing status", () => {
     expect(allowedStatusChanges(employee, { requesterId: employee.id, status: "SUBMITTED" })).toEqual([]);
   });
 
-  it("gives staff the lifecycle transitions for someone else's request", () => {
-    const result = allowedStatusChanges(staff, { requesterId: employee.id, status: "SUBMITTED" });
+  it("gives the IT staff member a request was assigned to the lifecycle transitions", () => {
+    const result = allowedStatusChanges(staff, { requesterId: employee.id, status: "SUBMITTED", assigneeId: staff.id });
     expect(result).toContain("IN_PROGRESS");
     expect(result).toContain("REJECTED");
   });
 
   it("stops IT staff refusing their own request, but lets them do the work", () => {
-    const result = allowedStatusChanges(staff, { requesterId: staff.id, status: "SUBMITTED" });
+    const result = allowedStatusChanges(staff, { requesterId: staff.id, status: "SUBMITTED", assigneeId: staff.id });
     expect(result).not.toContain("REJECTED");
     expect(result).toContain("IN_PROGRESS");
   });
 
   it("lets an admin refuse their own request", () => {
-    const result = allowedStatusChanges(admin, { requesterId: admin.id, status: "SUBMITTED" });
+    const result = allowedStatusChanges(admin, { requesterId: admin.id, status: "SUBMITTED", assigneeId: admin.id });
     expect(result).toContain("REJECTED");
   });
 });
 
+describe("assigning work (the department head)", () => {
+  const assigner = (viewer: Viewer): Viewer => ({ ...viewer, canAssign: true });
+  const waiting = { requesterId: employee.id, status: "SUBMITTED" as const, assigneeId: null };
+
+  it("is a right of named people, not of a role", () => {
+    expect([employee, manager, staff, admin].map(canAssignRequests)).toEqual([false, false, false, false]);
+    expect([employee, manager, staff, admin].map(assigner).map(canAssignRequests)).toEqual([true, true, true, true]);
+  });
+
+  it("keeps the IT team, administrators included, from taking a request nobody assigned to them", () => {
+    for (const viewer of [staff, admin]) {
+      expect(canWorkOnRequest(viewer, waiting)).toBe(false);
+      expect(allowedStatusChanges(viewer, waiting)).toEqual([]);
+      expect(isWaitingForAssignment(viewer, waiting)).toBe(true);
+    }
+  });
+
+  it("keeps a member of the IT team from working on a request assigned to somebody else", () => {
+    const theirs = { ...waiting, assigneeId: "u-other-it" };
+    expect(canWorkOnRequest(staff, theirs)).toBe(false);
+    expect(allowedStatusChanges(staff, { ...theirs, status: "IN_PROGRESS" })).toEqual([]);
+    expect(isWaitingForAssignment(staff, theirs)).toBe(true);
+  });
+
+  it("lets the member of the IT team it was assigned to do the work", () => {
+    const mine = { ...waiting, assigneeId: staff.id };
+    expect(canWorkOnRequest(staff, mine)).toBe(true);
+    expect(allowedStatusChanges(staff, mine)).toEqual(["IN_PROGRESS", "NEED_INFO", "ON_HOLD", "REJECTED"]);
+    expect(isWaitingForAssignment(staff, mine)).toBe(false);
+  });
+
+  it("lets a department head act on any request, since they could assign it to themselves", () => {
+    expect(canWorkOnRequest(assigner(admin), waiting)).toBe(true);
+    expect(allowedStatusChanges(assigner(admin), waiting)).toContain("IN_PROGRESS");
+    expect(allowedStatusChanges(assigner(staff), { ...waiting, assigneeId: "u-other-it" })).toContain("IN_PROGRESS");
+  });
+
+  it("makes a department head part of the IT team whatever their role, so they can take a request themselves", () => {
+    for (const viewer of [manager, employee]) {
+      const head = assigner(viewer);
+      expect(isStaff(head)).toBe(true);
+      expect(canViewRequest(head, { requesterId: other.id })).toBe(true);
+      expect(canWorkOnRequest(head, waiting)).toBe(true);
+      expect(allowedStatusChanges(head, { ...waiting, requesterId: other.id })).toEqual(["IN_PROGRESS", "NEED_INFO", "ON_HOLD", "REJECTED"]);
+      expect(isWaitingForAssignment(head, waiting)).toBe(false);
+      expect(canPostInternalNote(head)).toBe(true);
+      expect(commentAvailability(head, { requesterId: other.id, status: "COMPLETED" })).toBe("open");
+    }
+  });
+
+  it("leaves a department head who is a manager an approver as well, and gives them no system management they did not have", () => {
+    const head = assigner(manager);
+    expect(isManager(head)).toBe(true);
+    expect(canDecideAsManager(head, { requesterId: employee.id, status: "PENDING_APPROVAL", approverId: manager.id })).toBe(true);
+    expect(canManageSystem(assigner(employee))).toBe(false);
+    expect(canManageSystem(assigner(staff))).toBe(false);
+  });
+
+  it("does not let a department head close a request without the right to close", () => {
+    const working = { requesterId: other.id, status: "IN_PROGRESS" as const, assigneeId: staff.id };
+    expect(allowedStatusChanges(assigner(manager), working)).toEqual(["NEED_INFO", "ON_HOLD"]);
+    expect(allowedStatusChanges({ ...assigner(manager), canClose: true }, working)).toEqual(["COMPLETED", "NEED_INFO", "ON_HOLD"]);
+  });
+
+  it("does not say a request waits for assignment once nothing but closing is left, or for people outside the IT team", () => {
+    expect(isWaitingForAssignment(staff, { status: "COMPLETED", assigneeId: null })).toBe(false);
+    expect(isWaitingForAssignment(staff, { status: "PENDING_APPROVAL", assigneeId: null })).toBe(false);
+    expect(isWaitingForAssignment(employee, waiting)).toBe(false);
+  });
+});
+
 describe("closing a request", () => {
-  const working = { requesterId: employee.id, status: "IN_PROGRESS" as const };
+  const working = { requesterId: employee.id, status: "IN_PROGRESS" as const, assigneeId: staff.id };
+  const adminsWork = { ...working, assigneeId: admin.id };
   const closer = (viewer: Viewer): Viewer => ({ ...viewer, canClose: true });
 
   it("is a right of named people, not of a role", () => {
@@ -200,17 +275,19 @@ describe("closing a request", () => {
     expect([employee, manager, staff, admin].map(closer).map(canCloseRequests)).toEqual([true, true, true, true]);
   });
 
-  it("is not offered to IT staff or an administrator who were not given it, though they still do the work", () => {
-    for (const viewer of [staff, admin]) {
-      const result = allowedStatusChanges(viewer, working);
-      expect(result).not.toContain("COMPLETED");
-      expect(result).toEqual(["NEED_INFO", "ON_HOLD"]);
-    }
+  it("is not offered to the assignee who was not given it, though they still do the work", () => {
+    expect(allowedStatusChanges(staff, working)).toEqual(["NEED_INFO", "ON_HOLD"]);
+    expect(allowedStatusChanges(admin, adminsWork)).toEqual(["NEED_INFO", "ON_HOLD"]);
   });
 
-  it("is offered first to IT staff who were given it, with the rest of their moves", () => {
+  it("is offered first to the assignee who was given it, with the rest of their moves", () => {
     expect(allowedStatusChanges(closer(staff), working)).toEqual(["COMPLETED", "NEED_INFO", "ON_HOLD"]);
-    expect(allowedStatusChanges(closer(admin), working)).toEqual(["COMPLETED", "NEED_INFO", "ON_HOLD"]);
+    expect(allowedStatusChanges(closer(admin), adminsWork)).toEqual(["COMPLETED", "NEED_INFO", "ON_HOLD"]);
+  });
+
+  it("lets someone of the IT team who may close, close a request that was assigned to somebody else, and nothing more", () => {
+    expect(allowedStatusChanges(closer(admin), working)).toEqual(["COMPLETED"]);
+    expect(allowedStatusChanges(closer(staff), { ...working, assigneeId: null })).toEqual(["COMPLETED"]);
   });
 
   it("lets a manager who was given it close, and do nothing else to the status", () => {
@@ -222,7 +299,7 @@ describe("closing a request", () => {
   it("only happens once the IT team is working on the request", () => {
     for (const status of ["PENDING_APPROVAL", "SUBMITTED", "NEED_INFO", "ON_HOLD", "COMPLETED", "REJECTED", "CANCELLED"] as const) {
       expect(isReadyToClose(status)).toBe(false);
-      expect(allowedStatusChanges(closer(staff), { requesterId: employee.id, status })).not.toContain("COMPLETED");
+      expect(allowedStatusChanges(closer(staff), { requesterId: employee.id, status, assigneeId: staff.id })).not.toContain("COMPLETED");
       expect(allowedStatusChanges(closer(manager), { requesterId: employee.id, status })).toEqual([]);
     }
     expect(isReadyToClose("IN_PROGRESS")).toBe(true);
@@ -230,7 +307,7 @@ describe("closing a request", () => {
 
   it("never lets a request be closed before the manager has approved it", () => {
     expect(allowedStatusChanges(closer(manager), { requesterId: employee.id, status: "PENDING_APPROVAL", approverId: manager.id })).toEqual([]);
-    expect(allowedStatusChanges(closer(admin), { requesterId: employee.id, status: "PENDING_APPROVAL" })).toEqual([]);
+    expect(allowedStatusChanges(closer(admin), { requesterId: employee.id, status: "PENDING_APPROVAL", assigneeId: admin.id })).toEqual([]);
   });
 });
 

@@ -22,6 +22,7 @@ import { getI18n, getT } from "@/lib/i18n-server";
 import { formatDate, formatDateTime } from "@/lib/labels";
 import {
   allowedStatusChanges,
+  canAssignRequests,
   canCancelRequest,
   canCloseRequests,
   canDecideAsManager,
@@ -30,8 +31,9 @@ import {
   isReadyToClose,
   isStandingIn,
   isStaff,
+  isWaitingForAssignment,
 } from "@/lib/permissions";
-import { getRequestDetail, listApprovers, listAssignableStaff, listRequestClosers } from "@/lib/queries";
+import { getRequestDetail, listApprovers, listAssignableStaff, listRequestAssigners, listRequestClosers } from "@/lib/queries";
 import { REQUEST_TYPE_DEFS, describeDetails } from "@/lib/request-types";
 import { SLA_TIER_DEF, formatBusinessDuration } from "@/lib/sla";
 import { getSlaCalendar } from "@/lib/sla-calendar";
@@ -61,9 +63,13 @@ export default async function RequestDetailPage({
   const detailRows = describeDetails(request.type, request.details, lang);
   const allowedStatuses = allowedStatusChanges(user, request);
   const commentBox = commentAvailability(user, request);
-  const [assignable, approvers] = staff
-    ? await Promise.all([listAssignableStaff(), request.status === "PENDING_APPROVAL" ? listApprovers(request.requesterId) : []])
-    : [[], []];
+  const mayAssign = canAssignRequests(user);
+  const [assignable, approvers] = await Promise.all([
+    mayAssign ? listAssignableStaff() : [],
+    staff && request.status === "PENDING_APPROVAL" ? listApprovers(request.requesterId) : [],
+  ]);
+  // A member of the IT team who cannot work on a request that was not assigned to them is told who the department heads are.
+  const assigners = isWaitingForAssignment(user, request) ? await listRequestAssigners() : null;
   // An IT staff member who may not close a request that is ready for it is told who can.
   const closers = staff && !canCloseRequests(user) && isReadyToClose(request.status) ? await listRequestClosers() : null;
   const def = REQUEST_TYPE_DEFS[request.type];
@@ -286,6 +292,9 @@ export default async function RequestDetailPage({
               approverId={request.approverId}
               approvers={approvers}
               closerNames={closers?.map((closer) => closer.name) ?? null}
+              canAssign={mayAssign}
+              assigneeName={request.assignee?.name ?? null}
+              assignerNames={assigners?.map((assigner) => assigner.name) ?? null}
             />
           )}
 

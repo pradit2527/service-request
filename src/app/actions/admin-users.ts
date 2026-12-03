@@ -89,6 +89,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return { error: checkInputMessage(t), fieldErrors: firstIssuePerField(parsed.error) };
   const { email, name, role, department, phone } = parsed.data;
   const canCloseRequests = formData.get("canCloseRequests") === "on";
+  const canAssignRequests = formData.get("canAssignRequests") === "on";
 
   // Any email address may be registered (a Gmail address too): being registered is what lets that person sign in.
   const fieldErrors: Record<string, string> = {};
@@ -101,10 +102,10 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   try {
     await db.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { email, name, role, department: department || null, phone: phone || null, canCloseRequests },
+        data: { email, name, role, department: department || null, phone: phone || null, canCloseRequests, canAssignRequests },
         select: { id: true },
       });
-      const summary = `${email} (${role}${canCloseRequests ? ", can close requests" : ""})`;
+      const summary = `${email} (${role}${canCloseRequests ? ", can close requests" : ""}${canAssignRequests ? ", department head" : ""})`;
       await writeAudit(tx, actor.id, { action: "USER_CREATED", entity: "USER", entityId: created.id, summary });
     });
   } catch (error) {
@@ -131,15 +132,18 @@ export async function updateUserAdmin(_prev: ActionState, formData: FormData): P
 
   const target = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true, role: true, isActive: true, department: true, phone: true, canCloseRequests: true },
+    select: { id: true, email: true, name: true, role: true, isActive: true, department: true, phone: true, canCloseRequests: true, canAssignRequests: true },
   });
   if (!target) return { error: userNotFoundMessage(t) };
 
   const allowed = canModifyUser(actor, target, { role, isActive });
   if (!allowed.ok) return { error: refusalMessage(allowed.reason, t) };
-  // Like the role, nobody gives or takes their own right to close requests: the form shows it locked, and whatever a
-  // hand-made request says is ignored.
-  const canCloseRequests = actor.id === target.id ? target.canCloseRequests : formData.get("canCloseRequests") === "on";
+  // Like the role, nobody makes themselves a department head or gives themselves the right to close requests (or takes
+  // them away): the form shows them
+  // locked, and whatever a hand-made request says is ignored.
+  const self = actor.id === target.id;
+  const canCloseRequests = self ? target.canCloseRequests : formData.get("canCloseRequests") === "on";
+  const canAssignRequests = self ? target.canAssignRequests : formData.get("canAssignRequests") === "on";
 
   const before = {
     name: target.name,
@@ -148,15 +152,16 @@ export async function updateUserAdmin(_prev: ActionState, formData: FormData): P
     department: target.department ?? "",
     phone: target.phone ?? "",
     canCloseRequests: target.canCloseRequests,
+    canAssignRequests: target.canAssignRequests,
   };
-  const after = { name, role, isActive, department, phone, canCloseRequests };
-  const changed = changedFields(before, after, ["name", "role", "isActive", "department", "phone", "canCloseRequests"] as const);
+  const after = { name, role, isActive, department, phone, canCloseRequests, canAssignRequests };
+  const changed = changedFields(before, after, ["name", "role", "isActive", "department", "phone", "canCloseRequests", "canAssignRequests"] as const);
 
   if (changed.length > 0) {
     await db.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { name, role, isActive, department: department || null, phone: phone || null, canCloseRequests },
+        data: { name, role, isActive, department: department || null, phone: phone || null, canCloseRequests, canAssignRequests },
       });
       await writeAudit(tx, actor.id, { action: "USER_UPDATED", entity: "USER", entityId: userId, summary: `${target.email}: ${changed.join(", ")}` });
     });

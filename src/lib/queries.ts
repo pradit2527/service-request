@@ -134,9 +134,10 @@ export async function getRequestDetail(viewer: Viewer, id: string) {
 
 export type RequestDetail = NonNullable<Awaited<ReturnType<typeof getRequestDetail>>>;
 
+/** Who a request can be assigned to: the IT team, which includes the department heads whatever their role. */
 export function listAssignableStaff() {
   return db.user.findMany({
-    where: { isActive: true, role: { in: ["IT_STAFF", "ADMIN"] } },
+    where: { isActive: true, OR: [{ role: { in: ["IT_STAFF", "ADMIN"] } }, { canAssignRequests: true }] },
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   });
@@ -155,6 +156,15 @@ export function listApprovers(excludeUserId: string) {
 export function listRequestClosers() {
   return db.user.findMany({
     where: { isActive: true, canCloseRequests: true },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+/** The department heads (who assign work), for telling the IT team who they are waiting for. */
+export function listRequestAssigners() {
+  return db.user.findMany({
+    where: { isActive: true, canAssignRequests: true },
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   });
@@ -267,8 +277,9 @@ export async function getEmployeeDashboard(viewer: Viewer) {
   return { counts: toStatusCounts(grouped), recent };
 }
 
-// Requests assigned to an IT person that are still being worked on (not waiting for a manager, not closed).
-const MY_TASK_STATUSES: RequestStatus[] = ["IN_REVIEW", "NEED_INFO", "ON_HOLD", "APPROVED", "IN_PROGRESS"];
+// Requests assigned to an IT person that are theirs to do (not waiting for a manager, not closed). A request that
+// was assigned but not started yet ("waiting for IT") counts: being assigned is how the person learns it is theirs.
+const MY_TASK_STATUSES: RequestStatus[] = ["SUBMITTED", "IN_REVIEW", "NEED_INFO", "ON_HOLD", "APPROVED", "IN_PROGRESS"];
 
 /** The open requests assigned to this IT person, most recently touched first. */
 export function listMyTasks(userId: string) {
@@ -472,7 +483,7 @@ export async function listUsersForAdmin(filters: UserListFilters) {
   const { page, pageCount, skip } = paginate(total, filters.page ?? 1, PAGE_SIZE);
   const items = await db.user.findMany({
     where,
-    select: { id: true, name: true, email: true, department: true, role: true, isActive: true, canCloseRequests: true, lastLoginAt: true },
+    select: { id: true, name: true, email: true, department: true, role: true, isActive: true, canCloseRequests: true, canAssignRequests: true, lastLoginAt: true },
     orderBy: [{ role: "desc" }, { name: "asc" }],
     skip,
     take: PAGE_SIZE,
