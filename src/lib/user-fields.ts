@@ -1,6 +1,7 @@
 // Validation of the user fields shared by the profile page and system management. Pure module.
 
 import { z } from "zod";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_RULE_ERROR, checkPasswordRules } from "./password-rules";
 import type { Translate } from "./i18n";
 
 export function emailField(t: Translate) {
@@ -36,13 +37,21 @@ export function phoneField(t: Translate) {
     });
 }
 
-/** A new password. Not trimmed: spaces are allowed, and what was typed is what is stored (after normalisation when hashing). */
+/**
+ * A new password, by the rules of password-rules.ts: at least 8 characters, lower and upper case, a digit and a symbol.
+ * Not trimmed: spaces are allowed, and what was typed is what is stored (after normalisation when hashing).
+ * "Not the same as the old one" needs the old password, so the action that has it checks that rule.
+ */
 export function passwordField(t: Translate) {
+  const rule = (key: "case" | "digit" | "symbol") => ({
+    check: (value: string) => checkPasswordRules(value)[key],
+    message: { error: t(PASSWORD_RULE_ERROR[key]) },
+  });
   return z
     .string()
-    .min(8, { error: t("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร", "ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 8 ຕົວອັກສອນ", "Password must be at least 8 characters") })
-    .max(128, { error: t("รหัสผ่านยาวเกิน 128 ตัวอักษร", "ລະຫັດຜ່ານຍາວເກີນ 128 ຕົວອັກສອນ", "Password must be 128 characters or fewer") })
-    .refine((value) => value.trim() !== "", {
-      error: t("รหัสผ่านต้องไม่ใช่ช่องว่างล้วน", "ລະຫັດຜ່ານຕ້ອງບໍ່ແມ່ນຊ່ອງວ່າງລ້ວນ", "Password cannot be only spaces"),
-    });
+    .min(PASSWORD_MIN_LENGTH, { error: t(PASSWORD_RULE_ERROR.length) })
+    .max(PASSWORD_MAX_LENGTH, { error: t("รหัสผ่านยาวเกิน 128 ตัวอักษร", "ລະຫັດຜ່ານຍາວເກີນ 128 ຕົວອັກສອນ", "Password must be 128 characters or fewer") })
+    .refine(rule("case").check, rule("case").message)
+    .refine(rule("digit").check, rule("digit").message)
+    .refine(rule("symbol").check, rule("symbol").message);
 }

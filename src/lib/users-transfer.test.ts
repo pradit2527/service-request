@@ -52,8 +52,8 @@ describe("buildTransferFile and parseTransferFile", () => {
   });
 
   it("reads a temporary password that is typed into a file by hand for a new person", () => {
-    const text = JSON.stringify({ format: "service-request-users", version: 1, users: [{ ...alex, temporaryPassword: "first-temp-pass" }] });
-    expect(parseTransferFile(text)).toEqual({ ok: true, users: [{ ...alex, temporaryPassword: "first-temp-pass" }] });
+    const text = JSON.stringify({ format: "service-request-users", version: 1, users: [{ ...alex, temporaryPassword: "First-temp-pass1" }] });
+    expect(parseTransferFile(text)).toEqual({ ok: true, users: [{ ...alex, temporaryPassword: "First-temp-pass1" }] });
   });
 
   it("holds a temporary password to the same rules as any password, and never repeats it in the error", () => {

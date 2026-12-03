@@ -16,5 +16,7 @@ export type ActionState =
       info?: string;
       error?: string;
       fieldErrors?: Record<string, string>;
+      /** Sign-in only: the account is locked until this moment (ISO), so the form can count down and keep its button off. */
+      lockedUntil?: string;
     }
   | undefined;

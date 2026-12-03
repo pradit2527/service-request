@@ -4,7 +4,6 @@ import { SignJWT, jwtVerify } from "jose";
 import { sessionSecret } from "./env";
 
 export const SESSION_COOKIE = "sr_session";
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export const OAUTH_COOKIE = "sr_oauth";
 export const OAUTH_MAX_AGE_SECONDS = 60 * 10; // 10 minutes
@@ -31,8 +30,9 @@ async function verify(token: string | undefined): Promise<Record<string, unknown
   }
 }
 
-export function signSession(userId: string): Promise<string> {
-  return sign({ sub: userId }, SESSION_MAX_AGE_SECONDS);
+/** `maxAgeSeconds` is the session lifetime of the security policy (security-policy.ts, sessionSeconds). */
+export function signSession(userId: string, maxAgeSeconds: number): Promise<string> {
+  return sign({ sub: userId }, maxAgeSeconds);
 }
 
 export async function verifySessionToken(token: string | undefined): Promise<SessionPayload | null> {

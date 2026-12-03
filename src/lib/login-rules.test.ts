@@ -1,22 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { LOCK_MINUTES, MAX_FAILED_LOGINS, afterFailedLogin, isLocked, lockMinutesLeft, sessionPredatesPasswordChange } from "./login-rules";
+import { ATTEMPTS_LEFT_SHOWN_FROM, afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft, sessionPredatesPasswordChange } from "./login-rules";
+import { DEFAULT_SECURITY_POLICY } from "./security-policy";
 
 const now = new Date("2026-11-07T10:00:00.000Z");
 const minutes = (n: number) => new Date(now.getTime() + n * 60_000);
+const policy = DEFAULT_SECURITY_POLICY;
 
 describe("afterFailedLogin", () => {
   it("counts a wrong password and leaves the account open until the limit is reached", () => {
-    expect(afterFailedLogin(0, now)).toEqual({ failedLoginCount: 1, lockedUntil: null });
-    expect(afterFailedLogin(MAX_FAILED_LOGINS - 2, now)).toEqual({ failedLoginCount: MAX_FAILED_LOGINS - 1, lockedUntil: null });
+    expect(afterFailedLogin(0, now, policy)).toEqual({ failedLoginCount: 1, lockedUntil: null });
+    expect(afterFailedLogin(policy.lockAttempts - 2, now, policy)).toEqual({ failedLoginCount: policy.lockAttempts - 1, lockedUntil: null });
   });
 
   it("locks the account for a while on the last allowed mistake and starts counting afresh", () => {
-    expect(afterFailedLogin(MAX_FAILED_LOGINS - 1, now)).toEqual({ failedLoginCount: 0, lockedUntil: minutes(LOCK_MINUTES) });
+    expect(afterFailedLogin(policy.lockAttempts - 1, now, policy)).toEqual({ failedLoginCount: 0, lockedUntil: minutes(policy.lockMinutes) });
   });
 
-  it("allows five mistakes for ten minutes", () => {
-    expect(MAX_FAILED_LOGINS).toBe(5);
-    expect(LOCK_MINUTES).toBe(10);
+  it("allows five mistakes for fifteen minutes under the standard's policy", () => {
+    expect(afterFailedLogin(4, now, policy).lockedUntil).toEqual(minutes(15));
+    expect(afterFailedLogin(3, now, policy).lockedUntil).toBeNull();
+  });
+
+  it("follows whatever the policy says, not a fixed number", () => {
+    const strict = { lockAttempts: 3, lockMinutes: 60 };
+    expect(afterFailedLogin(1, now, strict)).toEqual({ failedLoginCount: 2, lockedUntil: null });
+    expect(afterFailedLogin(2, now, strict)).toEqual({ failedLoginCount: 0, lockedUntil: minutes(60) });
+  });
+});
+
+describe("attemptsLeftToShow", () => {
+  it("says nothing after the first two wrong passwords", () => {
+    expect(ATTEMPTS_LEFT_SHOWN_FROM).toBe(3);
+    expect(attemptsLeftToShow(1, policy)).toBeNull();
+    expect(attemptsLeftToShow(2, policy)).toBeNull();
+  });
+
+  it("says how many tries are left from the third wrong password on", () => {
+    expect(attemptsLeftToShow(3, policy)).toBe(2);
+    expect(attemptsLeftToShow(4, policy)).toBe(1);
+  });
+
+  it("says nothing once the account is locked, where the counter starts again at zero", () => {
+    expect(attemptsLeftToShow(0, policy)).toBeNull();
+    expect(attemptsLeftToShow(5, policy)).toBeNull();
+  });
+
+  it("never offers a try that the policy does not give", () => {
+    expect(attemptsLeftToShow(3, { lockAttempts: 3, lockMinutes: 15 })).toBeNull();
+    expect(attemptsLeftToShow(3, { lockAttempts: 10, lockMinutes: 15 })).toBe(7);
   });
 });
 

@@ -8,3 +8,8 @@ export function lockedMessage(t: Translate, minutes: number): string {
     `Too many wrong passwords. Please wait ${minutes} ${minutes === 1 ? "minute" : "minutes"} and try again`,
   );
 }
+
+/** Added to "incorrect email or password" from the third wrong try on. */
+export function attemptsLeftMessage(t: Translate, left: number): string {
+  return t(`เหลือ ${left} ครั้ง`, `ເຫຼືອ ${left} ຄັ້ງ`, `${left} ${left === 1 ? "try" : "tries"} left`);
+}

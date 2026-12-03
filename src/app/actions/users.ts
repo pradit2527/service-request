@@ -10,6 +10,7 @@ import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { lockedMessage } from "@/lib/login-messages";
 import { afterFailedLogin, isLocked, lockMinutesLeft } from "@/lib/login-rules";
+import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
 import { createSession } from "@/lib/session";
 import { departmentField, passwordField, phoneField } from "@/lib/user-fields";
@@ -79,7 +80,7 @@ export async function changePassword(_prev: ActionState, formData: FormData): Pr
 
   if (row.passwordHash) {
     if (!(await verifyPassword(current, row.passwordHash))) {
-      await db.user.update({ where: { id: user.id }, data: afterFailedLogin(row.failedLoginCount, now) });
+      await db.user.update({ where: { id: user.id }, data: afterFailedLogin(row.failedLoginCount, now, await getSecurityPolicy()) });
       return { fieldErrors: { currentPassword: t("รหัสผ่านปัจจุบันไม่ถูกต้อง", "ລະຫັດຜ່ານປັດຈຸບັນບໍ່ຖືກຕ້ອງ", "Your current password is incorrect") } };
     }
     if (current === parsed.data) {

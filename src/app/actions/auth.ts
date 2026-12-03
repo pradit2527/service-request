@@ -6,10 +6,11 @@ import type { ActionState } from "@/lib/action-state";
 import { db } from "@/lib/db";
 import { devLoginEnabled } from "@/lib/env";
 import { getI18n } from "@/lib/i18n-server";
-import { lockedMessage } from "@/lib/login-messages";
-import { afterFailedLogin, isLocked, lockMinutesLeft } from "@/lib/login-rules";
+import { attemptsLeftMessage, lockedMessage } from "@/lib/login-messages";
+import { afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft } from "@/lib/login-rules";
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
 import { safeNext } from "@/lib/safe-next";
+import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { createSession, deleteSession } from "@/lib/session";
 
 export async function logout() {
@@ -25,7 +26,11 @@ function hashOfNothing(): Promise<string> {
   return unknownUserHash;
 }
 
-/** Sign in with an email and a password. Every kind of failure gets the same answer, except a lock after too many. */
+/**
+ * Sign in with an email and a password. The answer never says which of the two was wrong. From the third wrong
+ * password on it says how many tries are left, and after the last one the account is locked for a while: both
+ * numbers come from the security policy.
+ */
 export async function passwordLogin(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { t } = await getI18n();
   const wrong = { error: t("อีเมลหรือรหัสผ่านไม่ถูกต้อง", "ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ", "Incorrect email or password") };
@@ -41,7 +46,7 @@ export async function passwordLogin(_prev: ActionState, formData: FormData): Pro
 
   const now = new Date();
   if (user?.isActive && user.passwordHash && user.lockedUntil && isLocked(user.lockedUntil, now)) {
-    return { error: lockedMessage(t, lockMinutesLeft(user.lockedUntil, now)) };
+    return { error: lockedMessage(t, lockMinutesLeft(user.lockedUntil, now)), lockedUntil: user.lockedUntil.toISOString() };
   }
 
   const canSignIn = Boolean(user?.isActive && user.passwordHash);
@@ -49,13 +54,21 @@ export async function passwordLogin(_prev: ActionState, formData: FormData): Pro
 
   if (!user || !canSignIn || !matches) {
     if (user && canSignIn) {
-      await db.user.update({ where: { id: user.id }, data: afterFailedLogin(user.failedLoginCount, now) });
+      const policy = await getSecurityPolicy();
+      const counters = afterFailedLogin(user.failedLoginCount, now, policy);
+      await db.user.update({ where: { id: user.id }, data: counters });
+      if (counters.lockedUntil) {
+        return { error: lockedMessage(t, lockMinutesLeft(counters.lockedUntil, now)), lockedUntil: counters.lockedUntil.toISOString() };
+      }
+      const left = attemptsLeftToShow(counters.failedLoginCount, policy);
+      if (left !== null) return { error: `${wrong.error} · ${attemptsLeftMessage(t, left)}` };
     }
     return wrong;
   }
 
   await db.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now } });
-  await createSession(user.id);
+  // "Keep me signed in" unticked: the browser forgets the session when it closes.
+  await createSession(user.id, { remember: formData.get("remember") === "on" });
   // Someone with a temporary password goes straight to the page where they replace it.
   redirect(user.mustChangePassword ? "/profile" : safeNext(String(formData.get("next") ?? "")));
 }

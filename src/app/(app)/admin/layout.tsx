@@ -2,10 +2,11 @@ import { AdminTabs } from "@/components/admin-tabs";
 import { PageHeader } from "@/components/page-header";
 import { requireSystemManager } from "@/lib/dal";
 import { getT } from "@/lib/i18n-server";
+import { isAdmin } from "@/lib/permissions";
 
 // The guard here keeps other people out of the pages; every server action checks the permission again itself.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireSystemManager();
+  const user = await requireSystemManager();
   const t = await getT();
 
   return (
@@ -25,6 +26,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: "/admin/requests", label: t("คำขอ", "ຄຳຂໍ", "Requests") },
           { href: "/admin/kb", label: t("ฐานความรู้", "ຖານຄວາມຮູ້", "Knowledge base") },
           { href: "/admin/audit", label: t("บันทึกการเปลี่ยนแปลง", "ບັນທຶກການປ່ຽນແປງ", "Change log") },
+          // The account security policy is for administrators only; a manager does not see the tab.
+          ...(isAdmin(user) ? [{ href: "/admin/security", label: t("นโยบายความปลอดภัย", "ນະໂຍບາຍຄວາມປອດໄພ", "Security policy") }] : []),
         ]}
       />
       {children}

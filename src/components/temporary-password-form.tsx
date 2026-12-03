@@ -65,7 +65,15 @@ export function TemporaryPasswordForm({ userId }: { userId: string }) {
             {copied ? t("คัดลอกแล้ว", "ຄັດລອກແລ້ວ", "Copied") : t("คัดลอก", "ຄັດລອກ", "Copy")}
           </button>
         </div>
-        {error ? <p className={errorTextClass}>{error}</p> : <p className={helpTextClass}>{t("อย่างน้อย 8 ตัวอักษร", "ຢ່າງໜ້ອຍ 8 ຕົວອັກສອນ", "At least 8 characters")}</p>}
+        {error ? <p className={errorTextClass}>{error}</p> : (
+          <p className={helpTextClass}>
+            {t(
+              "อย่างน้อย 8 ตัว มีตัวเล็ก ตัวใหญ่ ตัวเลข และสัญลักษณ์ ปุ่มสุ่มรหัสสร้างให้ครบตามกฎ",
+              "ຢ່າງໜ້ອຍ 8 ຕົວ ມີໂຕນ້ອຍ ໂຕໃຫຍ່ ຕົວເລກ ແລະ ສັນຍາລັກ ປຸ່ມສຸ່ມລະຫັດສ້າງໃຫ້ຄົບຕາມກົດ",
+              "At least 8 characters with lower case, upper case, a digit and a symbol. Generate makes one that meets them.",
+            )}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending || password === ""} className={btnPrimary}>

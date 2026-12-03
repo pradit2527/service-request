@@ -38,24 +38,33 @@ describe("departmentField and phoneField", () => {
 });
 
 describe("passwordField", () => {
-  it("accepts eight to a hundred and twenty-eight characters, spaces and any language included", () => {
-    expect(passwordField(t).safeParse("12345678").success).toBe(true);
-    expect(passwordField(t).safeParse("a b c d e f").success).toBe(true);
-    expect(passwordField(t).safeParse("รหัสผ่านของฉัน2026").success).toBe(true);
-    expect(passwordField(t).safeParse("x".repeat(128)).success).toBe(true);
+  it("accepts a password with lower case, upper case, a digit and a symbol, from eight to a hundred and twenty-eight characters", () => {
+    expect(passwordField(t).safeParse("Magic@2026").success).toBe(true);
+    expect(passwordField(t).safeParse("Aa1!aaaa").success).toBe(true);
+    expect(passwordField(t).safeParse("My pass word 9!").success).toBe(true);
+    expect(passwordField(t).safeParse(`Aa1!${"x".repeat(124)}`).success).toBe(true);
   });
 
   it("refuses a short or very long password, with a message that says what is wrong", () => {
-    const short = passwordField(t).safeParse("1234567");
+    const short = passwordField(t).safeParse("Aa1!aaa");
     expect(short.success).toBe(false);
     expect(short.error?.issues[0].message).toBe("Password must be at least 8 characters");
-    const long = passwordField(t).safeParse("x".repeat(129));
+    const long = passwordField(t).safeParse(`Aa1!${"x".repeat(125)}`);
     expect(long.success).toBe(false);
     expect(long.error?.issues[0].message).toBe("Password must be 128 characters or fewer");
   });
 
+  it("refuses a password without both cases, without a digit or without a symbol, naming the rule", () => {
+    const first = (value: string) => passwordField(t).safeParse(value).error?.issues[0].message;
+    expect(first("magic@2026")).toBe("Password must have both lower-case and upper-case letters");
+    expect(first("MAGIC@2026")).toBe("Password must have both lower-case and upper-case letters");
+    expect(first("Magic@abcd")).toBe("Password must have a digit");
+    expect(first("Magic12026")).toBe("Password must have a symbol, such as ! @ # ?");
+    expect(first("12345678")).toBe("Password must have both lower-case and upper-case letters");
+  });
+
   it("does not trim: spaces at the ends are part of the password", () => {
-    expect(passwordField(t).parse("  pass word  ")).toBe("  pass word  ");
-    expect(passwordField(t).safeParse("       ").success).toBe(false);
+    expect(passwordField(t).parse("  Pass word 1!  ")).toBe("  Pass word 1!  ");
+    expect(passwordField(t).safeParse("        ").success).toBe(false);
   });
 });

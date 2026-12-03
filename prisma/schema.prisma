@@ -264,6 +264,18 @@ model Counter {
 
 // Who changed users and knowledge base articles (request changes live in RequestEvent).
 // `summary` is a snapshot, because the entity may have been deleted since.
+// The account security policy (src/lib/security-policy.ts). One row, id 1; no row means the standard's own values.
+model SecurityPolicy {
+  id           Int      @id @default(1)
+  lockAttempts Int      @default(5) @map("lock_attempts")
+  lockMinutes  Int      @default(15) @map("lock_minutes")
+  sessionDays  Int      @default(30) @map("session_days")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  updatedById  String?  @map("updated_by_id")
+
+  @@map("tbl_security_policy")
+}
+
 model AuditLog {
   id        String   @id @default(cuid())
   actorId   String   @map("actor_id")

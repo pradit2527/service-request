@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isAllowedAccount, appUrl } from "@/lib/env";
 import { completeSignIn } from "@/lib/google";
-import { OAUTH_COOKIE, SESSION_COOKIE, signSession, verifyOAuthState } from "@/lib/jwt";
-import { sessionCookieOptions } from "@/lib/session";
+import { OAUTH_COOKIE, SESSION_COOKIE, verifyOAuthState } from "@/lib/jwt";
+import { newSessionToken, sessionCookieOptions } from "@/lib/session";
 import { signInGoogleUser } from "@/lib/users";
 
 export async function GET(request: NextRequest) {
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
   if (!result.ok) return fail(result.reason);
 
   const response = redirectTo(saved.next);
-  response.cookies.set(SESSION_COOKIE, await signSession(result.userId), sessionCookieOptions());
+  const session = await newSessionToken(result.userId);
+  response.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(session.maxAgeSeconds));
   return response;
 }
