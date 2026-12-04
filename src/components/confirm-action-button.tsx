@@ -42,6 +42,11 @@ export function ConfirmActionButton({
       <button type="submit" disabled={pending} className={`${variant === "danger" ? btnDanger : btnSecondary} ${compact ? btnTiny : ""}`}>
         {pending ? pendingLabel : label}
       </button>
+      {state?.info && (
+        <p role="status" className="text-xs font-medium text-emerald-700">
+          {state.info}
+        </p>
+      )}
       {state?.error && (
         // In a table row the cell never wraps, so the message gets a narrow box of its own instead of one long line.
         <p role="alert" className={`${errorTextClass} ${compact ? "w-56 text-left whitespace-normal!" : ""}`}>

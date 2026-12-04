@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
-import { EDITABLE_REQUEST_FIELDS, REQUEST_EDIT_FIELD_LABEL } from "@/lib/admin-rules";
+import { ADMIN_REQUEST_FIELD_LABEL, isAdminRequestField } from "@/lib/admin-rules";
 import { ROLE_LABEL, formatDateTime } from "@/lib/labels";
 import type { RequestDetail } from "@/lib/queries";
 import { STATUS_LABEL, isValidStatus } from "@/lib/status";
@@ -29,10 +29,6 @@ type Entry =
 function statusText(value: string | null, t: Translate): string {
   if (!value) return "-";
   return isValidStatus(value) ? t(STATUS_LABEL[value]) : value;
-}
-
-function isEditableField(key: string): key is (typeof EDITABLE_REQUEST_FIELDS)[number] {
-  return (EDITABLE_REQUEST_FIELDS as readonly string[]).includes(key);
 }
 
 function describeEvent(event: Event, t: Translate): { text: string; icon: LucideIcon; tone: string } {
@@ -103,7 +99,7 @@ function describeEvent(event: Event, t: Translate): { text: string; icon: Lucide
       const fields = (event.toValue ?? "")
         .split(",")
         .filter(Boolean)
-        .map((key) => (isEditableField(key) ? t(REQUEST_EDIT_FIELD_LABEL[key]) : key))
+        .map((key) => (isAdminRequestField(key) ? t(ADMIN_REQUEST_FIELD_LABEL[key]) : key))
         .join(", ");
       return {
         text: t(`แก้ไขข้อมูลคำขอ (${fields})`, `ແກ້ໄຂຂໍ້ມູນຄຳຂໍ (${fields})`, `edited the request (${fields})`),

@@ -1,14 +1,14 @@
 import Image from "next/image";
 
-// AIDC Tech logo (public/brand/aidc-logo.jpg, 516x317) in a frame with lights that run around its border.
-// The animation is defined by the `logo-runner` utility in globals.css and is switched off for
-// visitors who prefer reduced motion (the faint gold-to-blue frame then stays still).
+// The AIDC Tech app icon (public/brand/aidc-icon.png, 512x512, transparent corners): a blue glass square in a
+// silver frame with the gold ticket and gear. A soft light runs behind it (the `logo-runner` utility in
+// globals.css); visitors who prefer reduced motion get a still glow.
 
 const SIZES = {
-  xs: { box: "w-[68px]", px: 68 },
-  sm: { box: "w-28", px: 112 },
-  md: { box: "w-40", px: 160 },
-  lg: { box: "w-56", px: 224 },
+  xs: { box: "h-9 w-9", px: 36 },
+  sm: { box: "h-14 w-14", px: 56 },
+  md: { box: "h-[88px] w-[88px]", px: 88 },
+  lg: { box: "h-40 w-40", px: 160 },
 } as const;
 
 export function Logo({ size = "md", priority = false, className = "" }: { size?: keyof typeof SIZES; priority?: boolean; className?: string }) {
@@ -16,27 +16,19 @@ export function Logo({ size = "md", priority = false, className = "" }: { size?:
 
   return (
     <span className={`relative inline-block shrink-0 ${box} ${className}`}>
-      {/* Soft glow that follows the running light */}
-      <span className="pointer-events-none absolute -inset-1.5 overflow-hidden rounded-2xl opacity-70 blur-lg" aria-hidden>
+      {/* Soft glow that follows the running light, behind the icon */}
+      <span className="pointer-events-none absolute -inset-2 overflow-hidden rounded-3xl opacity-60 blur-lg" aria-hidden>
         <span className="logo-runner" />
       </span>
-
-      {/* Frame: a faint gold-to-blue edge that is always visible, with two lights running over it */}
-      <span className="relative block overflow-hidden rounded-xl bg-linear-to-br from-amber-300/35 via-amber-200/10 to-sky-400/35 p-[3px] shadow-lg shadow-black/30">
-        <span className="logo-runner" aria-hidden />
-        <span className="logo-runner" style={{ animationDelay: "-1.8s" }} aria-hidden />
-        <span className="relative block overflow-hidden rounded-[9px] bg-slate-950">
-          <Image
-            src="/brand/aidc-logo.jpg"
-            alt="AIDC Tech Sole Co., Ltd"
-            width={516}
-            height={317}
-            sizes={`${px}px`}
-            priority={priority}
-            className="block h-auto w-full"
-          />
-        </span>
-      </span>
+      <Image
+        src="/brand/aidc-icon.png"
+        alt="AIDC Tech"
+        width={512}
+        height={512}
+        sizes={`${px}px`}
+        priority={priority}
+        className="relative block h-full w-full drop-shadow-lg"
+      />
     </span>
   );
 }

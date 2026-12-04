@@ -57,6 +57,56 @@ export const REQUEST_EDIT_FIELD_LABEL: Record<(typeof EDITABLE_REQUEST_FIELDS)[n
   requestedForName: l("ผู้ใช้งานจริง", "ຜູ້ໃຊ້ງານຈິງ", "actual user"),
 };
 
+/**
+ * Everything the full request editor of system management can change, including what the quick edit of the
+ * reports leaves alone. `comment` and `commentDeleted` mark a message edited or removed by a system manager.
+ */
+export const ADMIN_REQUEST_FIELDS = [...EDITABLE_REQUEST_FIELDS, "type", "details", "requester", "comment", "commentDeleted"] as const;
+
+export const ADMIN_REQUEST_FIELD_LABEL: Record<(typeof ADMIN_REQUEST_FIELDS)[number], Localized> = {
+  ...REQUEST_EDIT_FIELD_LABEL,
+  type: l("ประเภทคำขอ", "ປະເພດຄຳຂໍ", "request type"),
+  details: l("ข้อมูลเฉพาะประเภท", "ຂໍ້ມູນສະເພາະປະເພດ", "type-specific details"),
+  requester: l("ผู้ขอ", "ຜູ້ຂໍ", "requester"),
+  comment: l("แก้ไขข้อความ", "ແກ້ໄຂຂໍ້ຄວາມ", "a message edited"),
+  commentDeleted: l("ลบข้อความ", "ລຶບຂໍ້ຄວາມ", "a message deleted"),
+};
+
+export function isAdminRequestField(key: string): key is (typeof ADMIN_REQUEST_FIELDS)[number] {
+  return (ADMIN_REQUEST_FIELDS as readonly string[]).includes(key);
+}
+
+export type CounterProblem = "not-a-number" | "negative" | "below-current" | "too-large";
+
+export const COUNTER_PROBLEM_LABEL: Record<CounterProblem, Localized> = {
+  "not-a-number": l("กรุณากรอกตัวเลข", "ກະລຸນາກອກຕົວເລກ", "Please enter a number"),
+  negative: l("ค่าต้องไม่ติดลบ", "ຄ່າຕ້ອງບໍ່ຕິດລົບ", "The value cannot be negative"),
+  "below-current": l(
+    "ลดค่าตัวนับต่ำกว่าค่าปัจจุบันไม่ได้ เพราะเลขที่คำขอจะซ้ำกับที่ออกไปแล้ว",
+    "ຫຼຸດຄ່າຕົວນັບຕ່ຳກວ່າຄ່າປັດຈຸບັນບໍ່ໄດ້ ເພາະເລກທີ່ຄຳຂໍຈະຊ້ຳກັບທີ່ອອກໄປແລ້ວ",
+    "The counter cannot go below its current value: request numbers already issued would be reused",
+  ),
+  "too-large": l("ค่าต้องไม่เกิน 999,999", "ຄ່າຕ້ອງບໍ່ເກີນ 999,999", "The value must be 999,999 or less"),
+};
+
+export const MAX_COUNTER_VALUE = 999_999;
+
+/** Ended sessions and read notifications older than this are cleared by the housekeeping buttons of system data. */
+export const PURGE_AFTER_DAYS = 90;
+
+/**
+ * Whether a running number (the request counter) may be set to `input`, or why not. It may only go up: a lower value
+ * would make the next request number one that was already issued.
+ */
+export function counterProblem(current: number, input: string): CounterProblem | null {
+  if (!/^\d+$/.test(input.trim())) return "not-a-number";
+  const value = Number(input);
+  if (value < 0) return "negative";
+  if (value > MAX_COUNTER_VALUE) return "too-large";
+  if (value < current) return "below-current";
+  return null;
+}
+
 /** The keys whose value differs between `before` and `after`, in the order of `keys`. Values are compared with `!==`. */
 export function changedFields<K extends string>(before: Record<K, unknown>, after: Record<K, unknown>, keys: readonly K[]): K[] {
   return keys.filter((key) => before[key] !== after[key]);

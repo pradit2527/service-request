@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  ADMIN_REQUEST_FIELDS,
+  ADMIN_REQUEST_FIELD_LABEL,
   EDITABLE_REQUEST_FIELDS,
+  MAX_COUNTER_VALUE,
   REQUEST_EDIT_FIELD_LABEL,
+  counterProblem,
+  isAdminRequestField,
   USER_REFERENCE_LABEL,
   approverFormValue,
   changedFields,
@@ -58,6 +63,37 @@ describe("changedFields", () => {
 
   it("keeps the order of the keys it was given", () => {
     expect(changedFields({ a: 1, b: 1 }, { a: 2, b: 2 }, ["b", "a"])).toEqual(["b", "a"]);
+  });
+});
+
+describe("counterProblem", () => {
+  it("accepts the current value and anything above it", () => {
+    expect(counterProblem(42, "42")).toBeNull();
+    expect(counterProblem(42, " 100 ")).toBeNull();
+    expect(counterProblem(0, "0")).toBeNull();
+  });
+
+  it("never lets the counter go down, so no request number is issued twice", () => {
+    expect(counterProblem(42, "41")).toBe("below-current");
+    expect(counterProblem(1, "0")).toBe("below-current");
+  });
+
+  it("rejects anything that is not a whole non-negative number", () => {
+    expect(counterProblem(42, "")).toBe("not-a-number");
+    expect(counterProblem(42, "abc")).toBe("not-a-number");
+    expect(counterProblem(42, "4.5")).toBe("not-a-number");
+    expect(counterProblem(42, "-1")).toBe("not-a-number");
+    expect(counterProblem(42, String(MAX_COUNTER_VALUE + 1))).toBe("too-large");
+    expect(counterProblem(42, String(MAX_COUNTER_VALUE))).toBeNull();
+  });
+});
+
+describe("ADMIN_REQUEST_FIELDS", () => {
+  it("covers every quick-edit field and has a label for each key", () => {
+    for (const key of EDITABLE_REQUEST_FIELDS) expect(ADMIN_REQUEST_FIELDS).toContain(key);
+    for (const key of ADMIN_REQUEST_FIELDS) expect(ADMIN_REQUEST_FIELD_LABEL[key].en).not.toBe("");
+    expect(isAdminRequestField("type")).toBe(true);
+    expect(isAdminRequestField("slaTier")).toBe(false);
   });
 });
 

@@ -17,9 +17,12 @@ export const AUDIT_ACTIONS = [
   "KB_DELETED",
   "POLICY_UPDATED",
   "ACCOUNTS_UNLOCKED",
+  "SESSION_REVOKED",
+  "COUNTER_UPDATED",
+  "DATA_PURGED",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
-export type AuditEntity = "USER" | "KB_ARTICLE" | "SECURITY_POLICY";
+export type AuditEntity = "USER" | "KB_ARTICLE" | "SECURITY_POLICY" | "COUNTER" | "SYSTEM";
 
 export const AUDIT_ACTION_LABEL: Record<AuditAction, Localized> = {
   USER_CREATED: l("เพิ่มผู้ใช้", "ເພີ່ມຜູ້ໃຊ້", "User added"),
@@ -34,6 +37,9 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, Localized> = {
   KB_DELETED: l("ลบบทความ", "ລຶບບົດຄວາມ", "Article deleted"),
   POLICY_UPDATED: l("แก้นโยบายความปลอดภัยบัญชี", "ແກ້ນະໂຍບາຍຄວາມປອດໄພບັນຊີ", "Account security policy changed"),
   ACCOUNTS_UNLOCKED: l("ปลดล็อกทุกบัญชี", "ປົດລັອກທຸກບັນຊີ", "All accounts unlocked"),
+  SESSION_REVOKED: l("ออกจากระบบอุปกรณ์ของผู้ใช้", "ອອກລະບົບອຸປະກອນຂອງຜູ້ໃຊ້", "A user's device signed out"),
+  COUNTER_UPDATED: l("แก้ตัวนับเลขที่คำขอ", "ແກ້ຕົວນັບເລກທີ່ຄຳຂໍ", "Request number counter changed"),
+  DATA_PURGED: l("ล้างข้อมูลเก่า", "ລ້າງຂໍ້ມູນເກົ່າ", "Old data cleared"),
 };
 
 const MAX_SUMMARY = 300;
