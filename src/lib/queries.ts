@@ -529,6 +529,31 @@ export async function listAuditLogs(requestedPage: number) {
 // ---------------------------------------------------------------------------------------------
 
 /** The service types people can file a request under right now, for the catalogue. */
+/**
+ * Which kinds of request a person filed most recently, newest first and each kind once: the "file again" row of
+ * the catalog. A kind is a built-in type, or a service type an administrator added (by its key).
+ */
+export async function listRecentRequestKinds(userId: string, limit = 6): Promise<{ type: RequestType; serviceKey: string | null }[]> {
+  const rows = await db.serviceRequest.findMany({
+    where: { requesterId: userId, deletedAt: null },
+    orderBy: { createdAt: "desc" },
+    take: 60,
+    select: { type: true, serviceType: { select: { key: true, isActive: true } } },
+  });
+  const seen = new Set<string>();
+  const kinds: { type: RequestType; serviceKey: string | null }[] = [];
+  for (const row of rows) {
+    if (row.serviceType && !row.serviceType.isActive) continue;
+    const serviceKey = row.serviceType?.key ?? null;
+    const id = `${row.type}:${serviceKey ?? ""}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    kinds.push({ type: row.type as RequestType, serviceKey });
+    if (kinds.length >= limit) break;
+  }
+  return kinds;
+}
+
 export function listActiveServiceTypes() {
   return db.serviceType.findMany({
     where: { isActive: true },

@@ -144,7 +144,7 @@ describe("visibleFieldNames", () => {
 
 describe("validateDetails", () => {
   const validAws = {
-    projectName: "Billing API",
+    projectName: "aps",
     environment: "prod",
     awsRegion: "ap-southeast-1",
     os: "ubuntu-24.04",
@@ -231,9 +231,9 @@ describe("validateDetails", () => {
   });
 
   it("writes required-field errors in the chosen language", () => {
-    expect(validateDetails("AWS_SERVER", {}, "th").errors.projectName).toBe("กรุณากรอกชื่อโปรเจ็ค / ระบบ");
-    expect(validateDetails("AWS_SERVER", {}, "lo").errors.projectName).toBe("ກະລຸນາປ້ອນ ຊື່ໂປຣເຈັກ / ລະບົບ");
-    expect(validateDetails("AWS_SERVER", {}, "en").errors.projectName).toBe("Project / system name: please fill in this field");
+    expect(validateDetails("AWS_SERVER", {}, "th").errors.instanceType).toBe("กรุณากรอกขนาด Instance");
+    expect(validateDetails("AWS_SERVER", {}, "lo").errors.instanceType).toBe("ກະລຸນາປ້ອນ ຂະໜາດ Instance");
+    expect(validateDetails("AWS_SERVER", {}, "en").errors.instanceType).toBe("Instance size: please fill in this field");
   });
 
   it("asks to select (not to fill in) for select fields, in every language", () => {
@@ -260,11 +260,11 @@ describe("validateDetails", () => {
     expect(validateDetails("AWS_SERVER", invalid, "lo").errors.environment).toBe("ສະພາບແວດລ້ອມ ບໍ່ຖືກຕ້ອງ");
     expect(validateDetails("AWS_SERVER", invalid, "en").errors.environment).toBe("Environment is invalid");
 
-    const long = { ...validAws, projectName: "x".repeat(201) };
-    expect(validateDetails("AWS_SERVER", long, "th").errors.projectName).toBe("ชื่อโปรเจ็ค / ระบบยาวเกิน 200 ตัวอักษร");
-    expect(validateDetails("AWS_SERVER", long, "lo").errors.projectName).toBe("ຊື່ໂປຣເຈັກ / ລະບົບ ຍາວເກີນ 200 ຕົວອັກສອນ");
-    expect(validateDetails("AWS_SERVER", long, "en").errors.projectName).toBe(
-      "Project / system name is too long (maximum 200 characters)",
+    const long = { ...validAws, projectName: "other", projectOther: "x".repeat(201) };
+    expect(validateDetails("AWS_SERVER", long, "th").errors.projectOther).toBe("ชื่อโปรเจ็ค / ระบบ (อื่นๆ)ยาวเกิน 200 ตัวอักษร");
+    expect(validateDetails("AWS_SERVER", long, "lo").errors.projectOther).toBe("ຊື່ໂປຣເຈັກ / ລະບົບ (ອື່ນໆ) ຍາວເກີນ 200 ຕົວອັກສອນ");
+    expect(validateDetails("AWS_SERVER", long, "en").errors.projectOther).toBe(
+      "Project / system name (other) is too long (maximum 200 characters)",
     );
   });
 
@@ -278,7 +278,7 @@ describe("validateDetails", () => {
   it("keeps every error message in the script of its language", () => {
     const inputs: [(typeof REQUEST_TYPES)[number], Record<string, string>][] = [
       ["AWS_SERVER", {}],
-      ["AWS_SERVER", { ...validAws, storageGb: "4", environment: "moon", projectName: "x".repeat(201), instanceType: "t3" }],
+      ["AWS_SERVER", { ...validAws, storageGb: "4", environment: "moon", projectName: "other", projectOther: "x".repeat(201), instanceType: "t3" }],
       ["AWS_SERVER", { ...validAws, storageGb: "1.5" }],
       ["HARDWARE", { action: "loan", loanUntil: "bad", quantity: "0" }],
       ["ACCESS_ACCOUNT", { action: "grant", duration: "temporary", expiresOn: "bad" }],

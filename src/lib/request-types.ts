@@ -11,7 +11,7 @@ import { DEPLOYMENT_TRAINING_DEFS } from "@/lib/request-type-defs/deployment-tra
 import { DEVOPS_SECURITY_DEFS } from "@/lib/request-type-defs/devops-security";
 import { INFRASTRUCTURE_DEFS } from "@/lib/request-type-defs/infrastructure";
 import { PEOPLE_DEFS } from "@/lib/request-type-defs/people";
-import { ENVIRONMENT, YES_NO } from "@/lib/request-type-shared";
+import { ENVIRONMENT, PROJECTS, YES_NO } from "@/lib/request-type-shared";
 
 export const REQUEST_TYPES = [
   "HARDWARE",
@@ -239,6 +239,25 @@ export function canFileRequestType(type: RequestType): boolean {
   const category = categoryOf(type);
   return !("retired" in category && category.retired);
 }
+
+// The "project / system" pair of a cloud request: a list of the company's systems, and a text box for any other.
+const PROJECT_FIELDS: readonly FieldDef[] = [
+  {
+    name: "projectName",
+    label: l("ชื่อโปรเจ็ค / ระบบ", "ຊື່ໂປຣເຈັກ / ລະບົບ", "Project / system name"),
+    kind: "select",
+    required: true,
+    options: PROJECTS,
+  },
+  {
+    name: "projectOther",
+    label: l("ชื่อโปรเจ็ค / ระบบ (อื่นๆ)", "ຊື່ໂປຣເຈັກ / ລະບົບ (ອື່ນໆ)", "Project / system name (other)"),
+    kind: "text",
+    required: true,
+    placeholder: l("พิมพ์ชื่อโปรเจ็คหรือระบบ", "ພິມຊື່ໂປຣເຈັກ ຫຼື ລະບົບ", "Type the project or system name"),
+    showWhen: { field: "projectName", in: ["other"] },
+  },
+];
 
 export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
   HARDWARE: {
@@ -757,12 +776,7 @@ export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
       "Request creation and setup of an EC2 / Server on AWS for a project or system",
     ),
     fields: [
-      {
-        name: "projectName",
-        label: l("ชื่อโปรเจ็ค / ระบบ", "ຊື່ໂປຣເຈັກ / ລະບົບ", "Project / system name"),
-        kind: "text",
-        required: true,
-      },
+      ...PROJECT_FIELDS,
       {
         name: "environment",
         label: l("สภาพแวดล้อม", "ສະພາບແວດລ້ອມ", "Environment"),
@@ -836,14 +850,6 @@ export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
           l("ไม่ต้องการ (Private / VPN)", "ບໍ່ຕ້ອງການ (Private / VPN)", "Not needed (Private / VPN)"),
         ),
       },
-      {
-        name: "monthlyBudget",
-        label: l("งบประมาณต่อเดือน (บาท)", "ງົບປະມານຕໍ່ເດືອນ (ບາດ)", "Monthly budget (THB)"),
-        kind: "number",
-        min: 0,
-        max: 100000000,
-        help: l("ประมาณการคร่าวๆ ถ้ามี", "ຄາດຄະເນໂດຍປະມານ ຖ້າມີ", "Rough estimate, if available"),
-      },
     ],
   },
   DATABASE: {
@@ -869,12 +875,7 @@ export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
           },
         ],
       },
-      {
-        name: "projectName",
-        label: l("ชื่อโปรเจ็ค / ระบบ", "ຊື່ໂປຣເຈັກ / ລະບົບ", "Project / system name"),
-        kind: "text",
-        required: true,
-      },
+      ...PROJECT_FIELDS,
       {
         name: "environment",
         label: l("สภาพแวดล้อม", "ສະພາບແວດລ້ອມ", "Environment"),

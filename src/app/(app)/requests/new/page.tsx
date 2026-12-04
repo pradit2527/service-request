@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, ClipboardList, Info } from "lucide-react";
-import { RequestCatalog, type CatalogGroup } from "@/components/request-catalog";
+import { RequestCatalog, type CatalogGroup, type CatalogItem } from "@/components/request-catalog";
 import { RequestForm } from "@/components/request-form";
 import { TypeIcon } from "@/components/type-icon";
 import { requiresManagerApproval } from "@/lib/approval";
 import { requireUser } from "@/lib/dal";
 import { getI18n, getT } from "@/lib/i18n-server";
 import { formatDate } from "@/lib/labels";
-import { activeStandIns, getActiveServiceType, listActiveServiceTypes, listApprovers } from "@/lib/queries";
+import { activeStandIns, getActiveServiceType, listActiveServiceTypes, listApprovers, listRecentRequestKinds } from "@/lib/queries";
 import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, openCategories, type FieldDef, type RequestType } from "@/lib/request-types";
 import { todayBangkok } from "@/lib/request-number";
 import { customIcon, parseLocalized, parseStoredFields } from "@/lib/service-types";
@@ -88,7 +88,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   if (service && !serviceType) redirect("/requests/new");
 
   if (!isRequestType(typeParam) && !serviceType) {
-    const customTypes = await listActiveServiceTypes();
+    const [customTypes, recentKinds] = await Promise.all([listActiveServiceTypes(), listRecentRequestKinds(user.id)]);
     const open = openCategories();
     const groups: CatalogGroup[] = open.map((category) => ({
       key: category.key,
@@ -115,6 +115,12 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           })),
       ],
     }));
+
+    // The kinds this person filed most recently, as the same cards; one no longer on offer is simply left out.
+    const byHref = new Map<string, CatalogItem>(groups.flatMap((group) => group.items).map((item) => [item.href, item]));
+    const recent = recentKinds
+      .map((kind) => byHref.get(kind.serviceKey ? `/requests/new?service=${kind.serviceKey}` : `/requests/new?type=${kind.type}`))
+      .filter((item): item is CatalogItem => item !== undefined);
 
     return (
       <div className="space-y-3.5">
@@ -156,7 +162,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           </p>
         </div>
 
-        <RequestCatalog groups={groups} />
+        <RequestCatalog groups={groups} recent={recent} />
       </div>
     );
   }

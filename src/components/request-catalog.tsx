@@ -10,6 +10,7 @@ import {
   Cloud,
   Database,
   GraduationCap,
+  History,
   KeyRound,
   Laptop,
   LifeBuoy,
@@ -59,13 +60,51 @@ const GROUP_STYLE: Record<string, { icon: LucideIcon; chip: string }> = {
   other: { icon: LifeBuoy, chip: "from-slate-400 to-slate-600 shadow-slate-500/25" },
 };
 
+/** The same column width everywhere, so the cards line up from one section to the next. */
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-4 sm:p-5";
+
+/** One request type: its icon, name, what it is for and the target fulfillment time. Clicking it opens the form. */
+function TypeCard({ item }: { item: CatalogItem }) {
+  const t = useT();
+  return (
+    <Link
+      href={item.href}
+      className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-white p-3.5 ring-1 ring-slate-200 ring-inset transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-50/40 hover:shadow-lift hover:ring-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+    >
+      <span
+        className="absolute inset-y-0 left-0 w-1 bg-linear-to-b from-emerald-400 to-teal-500 opacity-0 transition-opacity group-hover:opacity-100"
+        aria-hidden
+      />
+      <div className="flex items-start gap-3">
+        <TypeIcon type={item.type} size="md" custom={item.icon} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm leading-tight font-semibold text-slate-900 group-hover:text-emerald-800">{item.label}</h3>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">{item.description}</p>
+        </div>
+      </div>
+      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-violet-700 ring-1 ring-violet-200 ring-inset"
+          title={t("เวลาส่งมอบเป้าหมาย (นับเวลาทำการ)", "ເວລາສົ່ງມອບເປົ້າໝາຍ (ນັບເວລາເຮັດວຽກ)", "Target fulfillment time (business hours)")}
+        >
+          <Clock className="h-3 w-3" aria-hidden />
+          {t(`ส่งมอบ ≤ ${item.fulfillment}`, `ສົ່ງມອບ ≤ ${item.fulfillment}`, `Fulfillment ≤ ${item.fulfillment}`)}
+        </span>
+        <span className="text-xs font-medium text-emerald-700 opacity-0 transition-opacity group-hover:opacity-100">
+          {t("เปิดแบบฟอร์ม →", "ເປີດແບບຟອມ →", "Open form →")}
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 /**
- * Every request type people can choose from, laid out in the open: one section per category, and in it one card
- * per type with its icon, name, what it is for and the target fulfillment time. Clicking a card opens that type's
- * form. The search box narrows the cards as the person types (name, description and category are matched, in the
+ * Every request type people can choose from, laid out in the open: a big search box first, then the types this
+ * person filed most recently (one click to file the same kind again), then one section per category with one card
+ * per type. The search narrows the cards as the person types (name, description and category are matched, in the
  * browser), so nothing is hidden behind a dropdown.
  */
-export function RequestCatalog({ groups }: { groups: CatalogGroup[] }) {
+export function RequestCatalog({ groups, recent = [] }: { groups: CatalogGroup[]; recent?: CatalogItem[] }) {
   const t = useT();
   const [query, setQuery] = useState("");
 
@@ -83,31 +122,62 @@ export function RequestCatalog({ groups }: { groups: CatalogGroup[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-slate-600">
-          {t(`ทั้งหมด ${total} ประเภท ใน ${groups.length} กลุ่ม`, `ທັງໝົດ ${total} ປະເພດ ໃນ ${groups.length} ກຸ່ມ`, `${total} types in ${groups.length} groups`)}
-          {" · "}
-          {t("กดการ์ดเพื่อเปิดแบบฟอร์ม", "ກົດກາດເພື່ອເປີດແບບຟອມ", "Click a card to open its form")}
-        </p>
-        <div className="relative sm:w-80">
-          <label htmlFor="catalog-search" className="sr-only">
-            {t("ค้นหาประเภทคำขอ", "ຄົ້ນຫາປະເພດຄຳຂໍ", "Search request types")}
-          </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+      <section className={`${cardClass} p-4 sm:p-5`} aria-labelledby="catalog-search-heading">
+        <label id="catalog-search-heading" htmlFor="catalog-search" className="block text-sm font-semibold text-slate-900">
+          {t("ค้นหาประเภทบริการ", "ຄົ້ນຫາປະເພດບໍລິການ", "Search service types")}
+        </label>
+        <div className="relative mt-2">
+          <Search className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden />
           <input
             id="catalog-search"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("ค้นหา เช่น Firewall, Backup, สิทธิ์", "ຄົ້ນຫາ ເຊັ່ນ Firewall, Backup, ສິດ", "Search, e.g. firewall, backup, access")}
-            className={`${inputClass} py-2! pl-10`}
+            placeholder={t("พิมพ์ชื่อบริการ เช่น Firewall, Backup, สิทธิ์, AWS", "ພິມຊື່ບໍລິການ ເຊັ່ນ Firewall, Backup, ສິດ, AWS", "Type a service name, e.g. firewall, backup, access, AWS")}
+            className={`${inputClass} py-3! pl-12 text-base`}
+            autoComplete="off"
           />
         </div>
-      </div>
+        <p className="mt-2 text-xs text-slate-500">
+          {needle
+            ? t(`พบ ${shown} จาก ${total} ประเภท`, `ພົບ ${shown} ຈາກ ${total} ປະເພດ`, `${shown} of ${total} types match`)
+            : t(`ทั้งหมด ${total} ประเภท ใน ${groups.length} กลุ่ม`, `ທັງໝົດ ${total} ປະເພດ ໃນ ${groups.length} ກຸ່ມ`, `${total} types in ${groups.length} groups`)}
+          {" · "}
+          {t("กดการ์ดเพื่อเปิดแบบฟอร์ม", "ກົດກາດເພື່ອເປີດແບບຟອມ", "Click a card to open its form")}
+        </p>
+      </section>
 
       <p className="sr-only" role="status" aria-live="polite">
         {t(`พบ ${shown} ประเภท`, `ພົບ ${shown} ປະເພດ`, `${shown} ${shown === 1 ? "type" : "types"} found`)}
       </p>
+
+      {recent.length > 0 && !needle && (
+        <section aria-labelledby="group-recent" className={`${cardClass} overflow-hidden ring-emerald-200`}>
+          <header className="flex items-start gap-3 border-b border-emerald-100 bg-emerald-50/70 px-4 py-3 sm:px-5">
+            <span
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-emerald-400 to-teal-600 text-white shadow-md shadow-emerald-500/30"
+              aria-hidden
+            >
+              <History className="h-[18px] w-[18px]" strokeWidth={2} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="group-recent" className="text-sm leading-snug font-semibold text-slate-900">
+                {t("ที่เคยขอล่าสุด", "ທີ່ເຄີຍຂໍຫຼ້າສຸດ", "Recently requested")}
+              </h2>
+              <p className="mt-0.5 text-xs leading-snug text-slate-500">
+                {t("ประเภทที่คุณยื่นล่าสุด กดเพื่อขอประเภทเดิมอีกครั้ง", "ປະເພດທີ່ທ່ານຍື່ນຫຼ້າສຸດ ກົດເພື່ອຂໍປະເພດເດີມອີກຄັ້ງ", "The types you filed most recently; click one to file the same kind again")}
+              </p>
+            </div>
+          </header>
+          <ul className={GRID}>
+            {recent.map((item) => (
+              <li key={item.href}>
+                <TypeCard item={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {visible.length === 0 ? (
         <p className={`${cardClass} px-4 py-10 text-center text-sm text-slate-500`}>
@@ -138,39 +208,10 @@ export function RequestCatalog({ groups }: { groups: CatalogGroup[] }) {
                     <p className="mt-0.5 text-xs leading-snug text-slate-500">{group.description}</p>
                   </div>
                 </header>
-
-                {/* The same column width in every category, so the cards line up from one category to the next. */}
-                <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-4 sm:p-5">
+                <ul className={GRID}>
                   {group.items.map((item) => (
                     <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-white p-3.5 ring-1 ring-slate-200 ring-inset transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-50/40 hover:shadow-lift hover:ring-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
-                      >
-                        <span
-                          className="absolute inset-y-0 left-0 w-1 bg-linear-to-b from-emerald-400 to-teal-500 opacity-0 transition-opacity group-hover:opacity-100"
-                          aria-hidden
-                        />
-                        <div className="flex items-start gap-3">
-                          <TypeIcon type={item.type} size="md" custom={item.icon} />
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-sm leading-tight font-semibold text-slate-900 group-hover:text-emerald-800">{item.label}</h3>
-                            <p className="mt-1 text-xs leading-relaxed text-slate-500">{item.description}</p>
-                          </div>
-                        </div>
-                        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-violet-700 ring-1 ring-violet-200 ring-inset"
-                            title={t("เวลาส่งมอบเป้าหมาย (นับเวลาทำการ)", "ເວລາສົ່ງມອບເປົ້າໝາຍ (ນັບເວລາເຮັດວຽກ)", "Target fulfillment time (business hours)")}
-                          >
-                            <Clock className="h-3 w-3" aria-hidden />
-                            {t(`ส่งมอบ ≤ ${item.fulfillment}`, `ສົ່ງມອບ ≤ ${item.fulfillment}`, `Fulfillment ≤ ${item.fulfillment}`)}
-                          </span>
-                          <span className="text-xs font-medium text-emerald-700 opacity-0 transition-opacity group-hover:opacity-100">
-                            {t("เปิดแบบฟอร์ม →", "ເປີດແບບຟອມ →", "Open form →")}
-                          </span>
-                        </div>
-                      </Link>
+                      <TypeCard item={item} />
                     </li>
                   ))}
                 </ul>
