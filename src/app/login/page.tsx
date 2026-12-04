@@ -154,14 +154,15 @@ export default async function LoginPage({
         <div className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-indigo-600/30 blur-3xl" aria-hidden />
         <div className="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-violet-600/25 blur-3xl" aria-hidden />
 
-        <div className="relative w-full max-w-lg">
+        <div className="@container relative w-full max-w-lg">
           <Logo size="lg" priority />
           <p className="mt-4 text-lg font-semibold tracking-tight">{APP_NAME}</p>
 
-          <h1 className="mt-14 text-4xl leading-tight font-semibold tracking-tight text-balance">
-            {t("ยื่นคำขอบริการ IT", "ຍື່ນຄຳຂໍບໍລິການ IT", "Submit IT")}{" "}
-            <span className="bg-linear-to-r from-indigo-300 to-violet-300 bg-clip-text whitespace-nowrap text-transparent">
-              Service Request
+          <h1 className="mt-14 leading-tight font-semibold tracking-tight">
+            <span className="block text-4xl">{t("ยื่นคำขอบริการ", "ຍື່ນຄຳຂໍບໍລິການ", "Submit your")}</span>
+            {/* The English name stays on one line whatever the language: its size follows the panel width (container query units). */}
+            <span className="mt-1 block bg-linear-to-r from-indigo-300 to-violet-300 bg-clip-text text-[clamp(1rem,5.1cqw,1.65rem)] whitespace-nowrap text-transparent">
+              IT Service Request &amp; Incident Support
             </span>
           </h1>
           <p className="mt-4 text-slate-300">
