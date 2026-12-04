@@ -11,7 +11,7 @@ import { getI18n } from "@/lib/i18n-server";
 import { formatDateTime } from "@/lib/labels";
 import { canEditRequest } from "@/lib/permissions";
 import { getRequestDetail } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS } from "@/lib/request-types";
+import { parseLocalized, parseStoredFields, requestTypeLabel } from "@/lib/service-types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -58,7 +58,7 @@ export default async function EditRequestPage({
         <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">{request.requestNo}</span>
         <StatusBadge status={request.status} />
         <span className="text-sm text-slate-500">
-          {t(REQUEST_TYPE_DEFS[request.type].label)} · {request.requester.name} · {t("ยื่นเมื่อ", "ຍື່ນເມື່ອ", "submitted")} {formatDateTime(request.createdAt, lang)}
+          {t(requestTypeLabel(request))} · {request.requester.name} · {t("ยื่นเมื่อ", "ຍື່ນເມື່ອ", "submitted")} {formatDateTime(request.createdAt, lang)}
         </span>
       </div>
 
@@ -81,6 +81,11 @@ export default async function EditRequestPage({
         }}
         people={people}
         saved={saved}
+        serviceType={
+          request.serviceType
+            ? { name: t(parseLocalized(request.serviceType.name, request.serviceType.key)), fields: parseStoredFields(request.serviceType.fields) }
+            : null
+        }
       />
 
       <AdminCommentList

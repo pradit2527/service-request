@@ -20,6 +20,7 @@ import { listApprovers, listAssignableStaff } from "@/lib/queries";
 import { CATEGORY_PREFIX, buildReportHref, parseRequestReportParams, requestReportQuery, typeFilterValue } from "@/lib/report-params";
 import { getRequestReportRecord, listRequestReport, type RequestReportRow } from "@/lib/report-queries";
 import { REQUEST_CATEGORIES, REQUEST_TYPE_DEFS } from "@/lib/request-types";
+import { requestIcon, requestTypeLabel } from "@/lib/service-types";
 import { CURRENT_STATUSES, STATUS_LABEL } from "@/lib/status";
 import { btnSecondary, btnTiny, inputClass, labelClass } from "@/lib/ui";
 
@@ -94,11 +95,11 @@ export default async function RequestReportPage({ searchParams }: { searchParams
       className: "w-full max-w-0",
       render: (row) => (
         <div className="flex min-w-0 items-center gap-2.5">
-          <TypeIcon type={row.type} size="xs" />
+          <TypeIcon type={row.type} size="xs" custom={requestIcon(row, lang)} />
           {/* One line: the type is in the tooltip, so every row stays the same short height. */}
           <Link
             href={`/requests/${row.id}`}
-            title={`${row.title} · ${t(REQUEST_TYPE_DEFS[row.type].label)}`}
+            title={`${row.title} · ${t(requestTypeLabel(row))}`}
             className="block min-w-0 truncate font-medium text-slate-900 hover:text-indigo-700"
           >
             {row.title}

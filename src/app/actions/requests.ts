@@ -26,7 +26,8 @@ import {
   isWaitingForAssignment,
 } from "@/lib/permissions";
 import { counterKey, currentYearBangkok, formatRequestNo, todayBangkok } from "@/lib/request-number";
-import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, validateDetails } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, validateFields } from "@/lib/request-types";
+import { parseStoredFields } from "@/lib/service-types";
 import {
   SLA_TIERS,
   SLA_TIER_DEF,
@@ -136,13 +137,23 @@ export async function createRequest(_prev: ActionState, formData: FormData): Pro
   });
   const fieldErrors: Record<string, string> = core.success ? {} : firstIssuePerField(core.error);
 
+  // A service type an administrator added: its own fields and a fixed SLA tier; the request is stored as "Other".
+  const serviceTypeId = String(formData.get("serviceTypeId") ?? "");
+  const serviceType = serviceTypeId
+    ? await db.serviceType.findFirst({ where: { id: serviceTypeId, isActive: true }, select: { id: true, fields: true, slaTier: true } })
+    : null;
+  if (serviceTypeId && !serviceType) {
+    return { error: t("ประเภทคำขอนี้ปิดรับแล้ว กรุณาเลือกประเภทอื่น", "ປະເພດຄຳຂໍນີ້ປິດຮັບແລ້ວ ກະລຸນາເລືອກປະເພດອື່ນ", "This request type is no longer offered. Please choose another") };
+  }
+  const fields = serviceType ? parseStoredFields(serviceType.fields) : REQUEST_TYPE_DEFS[type].fields;
+
   const raw: Record<string, string> = {};
-  for (const field of REQUEST_TYPE_DEFS[type].fields) raw[field.name] = String(formData.get(`d_${field.name}`) ?? "");
-  const details = validateDetails(type, raw, lang);
+  for (const field of fields) raw[field.name] = String(formData.get(`d_${field.name}`) ?? "");
+  const details = validateFields(fields, raw, lang);
   for (const [name, message] of Object.entries(details.errors)) fieldErrors[`d_${name}`] = message;
 
   const cal = getSlaCalendar();
-  const tier = classifyTier(type, details.values);
+  const tier = serviceType ? serviceType.slaTier : classifyTier(type, details.values);
   const otherApprovers = await db.user.count({ where: { isActive: true, role: "MANAGER", NOT: { id: user.id } } });
   const needsApproval = requiresManagerApproval(user, otherApprovers);
 
@@ -211,7 +222,8 @@ export async function createRequest(_prev: ActionState, formData: FormData): Pro
     return tx.serviceRequest.create({
       data: {
         requestNo: formatRequestNo(year, counter.value),
-        type,
+        type: serviceType ? "OTHER" : type,
+        serviceTypeId: serviceType?.id ?? null,
         title,
         description,
         status,

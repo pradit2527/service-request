@@ -14,7 +14,7 @@ import { getI18n, getT } from "@/lib/i18n-server";
 import { formatDate } from "@/lib/labels";
 import { isManager } from "@/lib/permissions";
 import { listApprovers, listDelegations, listPendingApprovals } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS } from "@/lib/request-types";
+import { requestIcon, requestTypeLabel } from "@/lib/service-types";
 import { getSlaCalendar } from "@/lib/sla-calendar";
 import { btnPrimary, cardClass } from "@/lib/ui";
 
@@ -48,11 +48,11 @@ export default async function ApprovalsPage() {
         return (
           <li key={request.id} className={`${cardClass} flex flex-col p-5`}>
             <div className="flex items-start gap-3">
-              <TypeIcon type={request.type} />
+              <TypeIcon type={request.type} custom={requestIcon(request, lang)} />
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-xs text-slate-500">{request.requestNo}</p>
                 <p className="mt-0.5 font-medium text-slate-900">{request.title}</p>
-                <p className="text-xs text-slate-500">{t(REQUEST_TYPE_DEFS[request.type].label)}</p>
+                <p className="text-xs text-slate-500">{t(requestTypeLabel(request))}</p>
               </div>
               <input
                 type="checkbox"

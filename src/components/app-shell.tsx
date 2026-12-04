@@ -84,7 +84,7 @@ function SidebarContent({
       <div className="pointer-events-none absolute -top-28 -left-20 h-72 w-72 rounded-full bg-indigo-600/25 blur-3xl" aria-hidden />
       <div className="pointer-events-none absolute -right-24 bottom-24 h-64 w-64 rounded-full bg-violet-600/15 blur-3xl" aria-hidden />
 
-      <Link href="/" onClick={onNavigate} className="relative block px-5 pt-6 pb-5" aria-label={t(`${APP_NAME} หน้าแรก`, `${APP_NAME} ໜ້າຫຼັກ`, `${APP_NAME} home`)}>
+      <Link href="/" onClick={onNavigate} className="relative block px-5 pt-6 pb-5 text-center" aria-label={t(`${APP_NAME} หน้าแรก`, `${APP_NAME} ໜ້າຫຼັກ`, `${APP_NAME} home`)}>
         <Logo size="md" />
         {/* One line: at 15px the full name fits the 248px the sidebar leaves it, so "(SRM)" never drops to a line of its own. */}
         <p className="mt-3.5 truncate text-[15px] leading-tight font-semibold tracking-tight whitespace-nowrap text-white" title={APP_NAME}>

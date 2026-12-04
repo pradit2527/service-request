@@ -6,7 +6,7 @@ import { CalendarClock, Gauge, ShieldCheck, TriangleAlert, UserRound, Users } fr
 import { createRequest } from "@/app/actions/requests";
 import { APPROVAL_REASON, OWN_REQUEST_NOTE } from "@/lib/approval";
 import { useLang, useT } from "@/components/lang-provider";
-import { visibleFieldNames, type FieldDef, type RequestType } from "@/lib/request-types";
+import { visibleFieldNamesOf, type FieldDef, type RequestType } from "@/lib/request-types";
 import {
   DEFAULT_CALENDAR,
   SLA_TIER_DEF,
@@ -14,6 +14,7 @@ import {
   earliestNeededBy,
   formatBusinessDuration,
   formatFulfillmentRange,
+  type SlaTier,
 } from "@/lib/sla";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
 import { btnSecondary, cardClass, errorTextClass, helpTextClass, inputClass, inputErrorClass, labelClass } from "@/lib/ui";
@@ -82,6 +83,7 @@ type Approver = { id: string; name: string; department: string | null; note?: st
  */
 export function RequestForm({
   type,
+  serviceType,
   fields,
   approvers,
   needsApproval,
@@ -90,6 +92,8 @@ export function RequestForm({
   requester,
 }: {
   type: RequestType;
+  /** Set when the form is for a service type an administrator added: its id is saved with the request, its tier is fixed. */
+  serviceType?: { id: string; tier: SlaTier };
   fields: FieldDef[];
   approvers: Approver[];
   needsApproval: boolean;
@@ -114,8 +118,8 @@ export function RequestForm({
   });
   const [details, setDetails] = useState<Record<string, string>>({});
 
-  const visible = visibleFieldNames(type, details);
-  const tier = classifyTier(type, details);
+  const visible = visibleFieldNamesOf(fields, details);
+  const tier = serviceType ? serviceType.tier : classifyTier(type, details);
   const sla = SLA_TIER_DEF[tier];
   const calendar = { ...DEFAULT_CALENDAR, holidays: new Set(holidays) };
   const earliest = earliestNeededBy(tier, today, calendar);
@@ -124,6 +128,7 @@ export function RequestForm({
   return (
     <form onSubmit={submitWithoutReset(action)} className="space-y-5" noValidate>
       <input type="hidden" name="type" value={type} />
+      {serviceType && <input type="hidden" name="serviceTypeId" value={serviceType.id} />}
 
       {state?.error && (
         <p role="alert" className="flex gap-2.5 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200 ring-inset">

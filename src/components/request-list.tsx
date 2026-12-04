@@ -3,7 +3,7 @@ import { ChevronRight, Inbox } from "lucide-react";
 import { getI18n } from "@/lib/i18n-server";
 import { formatDate } from "@/lib/labels";
 import type { RequestRow } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS } from "@/lib/request-types";
+import { requestIcon, requestTypeLabel } from "@/lib/service-types";
 import { cardClass } from "@/lib/ui";
 import { Avatar } from "./avatar";
 import { StatusBadge } from "./badges";
@@ -46,7 +46,7 @@ export async function RequestList({
             href={`/requests/${item.id}`}
             className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-slate-50/80 sm:px-5"
           >
-            <TypeIcon type={item.type} />
+            <TypeIcon type={item.type} custom={requestIcon(item, lang)} />
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -56,7 +56,7 @@ export async function RequestList({
               </div>
               <p className="mt-1.5 truncate font-medium text-slate-900 transition-colors group-hover:text-indigo-700">{item.title}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                <span>{t(REQUEST_TYPE_DEFS[item.type].label)}</span>
+                <span>{t(requestTypeLabel(item))}</span>
                 <span aria-hidden>·</span>
                 <span>{formatDate(item.createdAt, lang)}</span>
                 {showRequester && (
@@ -147,13 +147,13 @@ export async function RequestTable({
               <tr key={item.id} className="group transition-colors hover:bg-slate-50/80">
                 <td className="max-w-xs px-3 py-3.5 2xl:max-w-md">
                   <div className="flex items-center gap-3">
-                    <TypeIcon type={item.type} size="sm" />
+                    <TypeIcon type={item.type} size="sm" custom={requestIcon(item, lang)} />
                     <div className="min-w-0">
                       <Link href={`/requests/${item.id}`} className="block truncate font-medium text-slate-900 group-hover:text-indigo-700">
                         {item.title}
                       </Link>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        <span className="font-mono">{item.requestNo}</span> · {t(REQUEST_TYPE_DEFS[item.type].label)}
+                        <span className="font-mono">{item.requestNo}</span> · {t(requestTypeLabel(item))}
                       </p>
                     </div>
                   </div>

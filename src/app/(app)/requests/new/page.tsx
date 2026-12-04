@@ -9,9 +9,10 @@ import { requiresManagerApproval } from "@/lib/approval";
 import { requireUser } from "@/lib/dal";
 import { getI18n, getT } from "@/lib/i18n-server";
 import { formatDate } from "@/lib/labels";
-import { activeStandIns, listApprovers } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, openCategories } from "@/lib/request-types";
+import { activeStandIns, getActiveServiceType, listActiveServiceTypes, listApprovers } from "@/lib/queries";
+import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, openCategories, type FieldDef, type RequestType } from "@/lib/request-types";
 import { todayBangkok } from "@/lib/request-number";
+import { customIcon, parseLocalized, parseStoredFields } from "@/lib/service-types";
 import { classifyTier, formatFulfillmentRange } from "@/lib/sla";
 import { slaHolidayList } from "@/lib/sla-calendar";
 
@@ -74,25 +75,45 @@ function Banner({
   );
 }
 
-export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ type?: string; service?: string }> }) {
   const { t, lang } = await getI18n();
   const user = await requireUser();
-  const { type } = await searchParams;
+  const { type: typeParam, service } = await searchParams;
 
   // A type whose category was retired: back to the catalog, which no longer lists it.
-  if (isRequestType(type) && !canFileRequestType(type)) redirect("/requests/new");
+  if (isRequestType(typeParam) && !canFileRequestType(typeParam)) redirect("/requests/new");
 
-  if (!isRequestType(type)) {
-    const groups: CatalogGroup[] = openCategories().map((category) => ({
+  // A service type an administrator added (?service=<key>): its form is the "Other" form with its own fields.
+  const serviceType = service ? await getActiveServiceType(service) : null;
+  if (service && !serviceType) redirect("/requests/new");
+
+  if (!isRequestType(typeParam) && !serviceType) {
+    const customTypes = await listActiveServiceTypes();
+    const open = openCategories();
+    const groups: CatalogGroup[] = open.map((category) => ({
       key: category.key,
       label: t(category.label),
       description: t(category.description),
-      items: category.types.map((requestType) => ({
-        type: requestType,
-        label: t(REQUEST_TYPE_DEFS[requestType].label),
-        description: t(REQUEST_TYPE_DEFS[requestType].description),
-        fulfillment: formatFulfillmentRange(classifyTier(requestType, {}), lang),
-      })),
+      items: [
+        ...category.types.map((requestType) => ({
+          type: requestType,
+          href: `/requests/new?type=${requestType}`,
+          label: t(REQUEST_TYPE_DEFS[requestType].label),
+          description: t(REQUEST_TYPE_DEFS[requestType].description),
+          fulfillment: formatFulfillmentRange(classifyTier(requestType, {}), lang),
+        })),
+        // Custom types follow the built-in ones of their group; one whose group was retired goes under "Other".
+        ...customTypes
+          .filter((custom) => (open.some((c) => c.key === custom.categoryKey) ? custom.categoryKey : "other") === category.key)
+          .map((custom) => ({
+            type: "OTHER" as const,
+            href: `/requests/new?service=${custom.key}`,
+            icon: customIcon(custom, lang),
+            label: t(parseLocalized(custom.name, custom.key)),
+            description: t(parseLocalized(custom.description)),
+            fulfillment: formatFulfillmentRange(custom.slaTier, lang),
+          })),
+      ],
     }));
 
     return (
@@ -140,7 +161,10 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
     );
   }
 
-  const def = REQUEST_TYPE_DEFS[type];
+  const type: RequestType = serviceType ? "OTHER" : (typeParam as RequestType);
+  const def = serviceType
+    ? { label: parseLocalized(serviceType.name, serviceType.key), description: parseLocalized(serviceType.description), fields: parseStoredFields(serviceType.fields) as FieldDef[] }
+    : REQUEST_TYPE_DEFS[type];
   // The requester is whoever is signed in, so the approvers are the managers other than themselves.
   const approverList = await listApprovers(user.id);
   // A manager who is away shows who approves in their place, so the requester knows who will actually see the request.
@@ -174,11 +198,12 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
       </nav>
 
       <Banner title={t(def.label)} description={t(def.description)}>
-        <TypeIcon type={type} size="lg" />
+        <TypeIcon type={type} size="lg" custom={serviceType ? customIcon(serviceType, lang) : null} />
       </Banner>
 
       <RequestForm
         type={type}
+        serviceType={serviceType ? { id: serviceType.id, tier: serviceType.slaTier } : undefined}
         fields={[...def.fields]}
         approvers={approvers}
         needsApproval={requiresManagerApproval(user, approvers.length)}

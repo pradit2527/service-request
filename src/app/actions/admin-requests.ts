@@ -11,7 +11,8 @@ import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { PRIORITIES } from "@/lib/labels";
 import { canEditRequest } from "@/lib/permissions";
-import { REQUEST_TYPE_DEFS, isRequestType, validateDetails } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, isRequestType, validateFields } from "@/lib/request-types";
+import { parseStoredFields } from "@/lib/service-types";
 import { safeReturn } from "@/lib/safe-return";
 import { SLA_TIERS, SLA_TIER_DEF, dueDates, slaPatchForStatusChange } from "@/lib/sla";
 import { getSlaCalendar } from "@/lib/sla-calendar";
@@ -264,17 +265,7 @@ export async function saveRequestByAdmin(_prev: ActionState, formData: FormData)
     assigneeId: formData.get("assigneeId") ?? "",
   });
   if (!parsed.success) return { error: checkInput(t), fieldErrors: firstIssuePerField(parsed.error) };
-  const { requestId, type, title, description, priority, neededBy, requestedForName, status, slaTier, requesterId, approverId, assigneeId } =
-    parsed.data;
-
-  const raw: Record<string, string> = {};
-  for (const field of REQUEST_TYPE_DEFS[type].fields) raw[field.name] = String(formData.get(`d_${field.name}`) ?? "");
-  const details = validateDetails(type, raw, lang);
-  if (Object.keys(details.errors).length > 0) {
-    const fieldErrors: Record<string, string> = {};
-    for (const [name, message] of Object.entries(details.errors)) fieldErrors[`d_${name}`] = message;
-    return { error: checkInput(t), fieldErrors };
-  }
+  const { requestId, title, description, priority, neededBy, requestedForName, status, slaTier, requesterId, approverId, assigneeId } = parsed.data;
 
   const request = await db.serviceRequest.findFirst({
     where: { id: requestId, deletedAt: null },
@@ -300,9 +291,22 @@ export async function saveRequestByAdmin(_prev: ActionState, formData: FormData)
       requester: { select: { name: true } },
       approver: { select: { name: true } },
       assignee: { select: { name: true } },
+      serviceType: { select: { fields: true } },
     },
   });
   if (!request || !canEditRequest(actor, request)) return { error: notFoundMessage(t) };
+
+  // A request filed under a service type an administrator added keeps that type and is checked against its fields.
+  const type = request.serviceType ? request.type : parsed.data.type;
+  const fields = request.serviceType ? parseStoredFields(request.serviceType.fields) : REQUEST_TYPE_DEFS[type].fields;
+  const raw: Record<string, string> = {};
+  for (const field of fields) raw[field.name] = String(formData.get(`d_${field.name}`) ?? "");
+  const details = validateFields(fields, raw, lang);
+  if (Object.keys(details.errors).length > 0) {
+    const fieldErrors: Record<string, string> = {};
+    for (const [name, message] of Object.entries(details.errors)) fieldErrors[`d_${name}`] = message;
+    return { error: checkInput(t), fieldErrors };
+  }
 
   // The people named must exist and fit the role: any active user can be the requester, a manager other than the
   // requester approves, and someone of the IT team (or a department head) is assigned.

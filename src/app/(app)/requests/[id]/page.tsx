@@ -34,7 +34,8 @@ import {
   isWaitingForAssignment,
 } from "@/lib/permissions";
 import { getRequestDetail, listApprovers, listAssignableStaff, listRequestAssigners, listRequestClosers } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS, describeDetails } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, describeFields } from "@/lib/request-types";
+import { parseStoredFields, requestIcon, requestTypeLabel } from "@/lib/service-types";
 import { SLA_TIER_DEF, formatBusinessDuration } from "@/lib/sla";
 import { getSlaCalendar } from "@/lib/sla-calendar";
 import { cardClass } from "@/lib/ui";
@@ -60,7 +61,9 @@ export default async function RequestDetailPage({
   if (!request) notFound();
 
   const staff = isStaff(user);
-  const detailRows = describeDetails(request.type, request.details, lang);
+  // The fields of the built-in type, or of the service type an administrator added.
+  const fields = request.serviceType ? parseStoredFields(request.serviceType.fields) : REQUEST_TYPE_DEFS[request.type].fields;
+  const detailRows = describeFields(fields, request.details, lang);
   const allowedStatuses = allowedStatusChanges(user, request);
   const commentBox = commentAvailability(user, request);
   const mayAssign = canAssignRequests(user);
@@ -72,7 +75,7 @@ export default async function RequestDetailPage({
   const assigners = isWaitingForAssignment(user, request) ? await listRequestAssigners() : null;
   // An IT staff member who may not close a request that is ready for it is told who can.
   const closers = staff && !canCloseRequests(user) && isReadyToClose(request.status) ? await listRequestClosers() : null;
-  const def = REQUEST_TYPE_DEFS[request.type];
+  const typeLabel = requestTypeLabel(request);
   const showCreatedBanner = created === "1" && request.requesterId === user.id;
   const approverName = request.approver?.name ?? t("หัวหน้างาน", "ຫົວໜ້າ", "the manager");
   const responseTarget = formatBusinessDuration(SLA_TIER_DEF[request.slaTier].responseMinutes, lang);
@@ -158,7 +161,7 @@ export default async function RequestDetailPage({
             <div className="h-1.5 bg-linear-to-r from-indigo-500 via-violet-500 to-fuchsia-500" aria-hidden />
             <div className="p-5 sm:p-6">
               <div className="flex items-start gap-4">
-                <TypeIcon type={request.type} size="lg" />
+                <TypeIcon type={request.type} size="lg" custom={requestIcon(request, lang)} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-600">{request.requestNo}</span>
@@ -166,7 +169,7 @@ export default async function RequestDetailPage({
                     <SlaChip row={request} />
                   </div>
                   <h1 className="mt-2 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{request.title}</h1>
-                  <p className="mt-1 text-sm text-slate-500">{t(def.label)}</p>
+                  <p className="mt-1 text-sm text-slate-500">{t(typeLabel)}</p>
                 </div>
               </div>
 

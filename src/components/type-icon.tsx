@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { RequestType } from "@/lib/request-types";
+import { SERVICE_TYPE_COLORS, type CustomIcon } from "@/lib/service-types";
 
 const CONFIG: Record<RequestType, { icon: LucideIcon; gradient: string; shadow: string }> = {
   DATA_EXTRACT: { icon: Download, gradient: "from-teal-400 to-cyan-600", shadow: "shadow-teal-500/30" },
@@ -68,13 +69,33 @@ const CONFIG: Record<RequestType, { icon: LucideIcon; gradient: string; shadow: 
 };
 
 const SIZE = {
-  xs: { box: "h-6 w-6 rounded-md", icon: "h-3.5 w-3.5" },
-  sm: { box: "h-8 w-8 rounded-lg", icon: "h-4 w-4" },
-  md: { box: "h-10 w-10 rounded-xl", icon: "h-5 w-5" },
-  lg: { box: "h-12 w-12 rounded-2xl", icon: "h-6 w-6" },
+  xs: { box: "h-6 w-6 rounded-md", icon: "h-3.5 w-3.5", text: "text-[11px]" },
+  sm: { box: "h-8 w-8 rounded-lg", icon: "h-4 w-4", text: "text-sm" },
+  md: { box: "h-10 w-10 rounded-xl", icon: "h-5 w-5", text: "text-base" },
+  lg: { box: "h-12 w-12 rounded-2xl", icon: "h-6 w-6", text: "text-lg" },
 } as const;
 
-export function TypeIcon({ type, size = "md" }: { type: RequestType; size?: keyof typeof SIZE }) {
+/**
+ * The icon of a request type. With `custom` (a service type an administrator added) it is the uploaded image, or a
+ * coloured tile with the first letter of the name when none was uploaded; otherwise the built-in icon of `type`.
+ */
+export function TypeIcon({ type, size = "md", custom }: { type: RequestType; size?: keyof typeof SIZE; custom?: CustomIcon | null }) {
+  if (custom) {
+    const { gradient, shadow } = SERVICE_TYPE_COLORS[custom.color];
+    if (custom.iconUrl) {
+      return (
+        <span className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-white shadow-md ring-1 ring-slate-200 ${shadow} ${SIZE[size].box}`} aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route, size known from the box */}
+          <img src={custom.iconUrl} alt="" className="h-full w-full object-cover" />
+        </span>
+      );
+    }
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center bg-linear-to-br font-semibold text-white shadow-md ${gradient} ${shadow} ${SIZE[size].box} ${SIZE[size].text}`} aria-hidden>
+        {custom.letter}
+      </span>
+    );
+  }
   const { icon: Icon, gradient, shadow } = CONFIG[type];
   return (
     <span

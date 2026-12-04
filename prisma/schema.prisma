@@ -132,6 +132,7 @@ model User {
   decidedRequests  ServiceRequest[] @relation("Decider")
   approvalRequests ServiceRequest[] @relation("Approver")
   deletedRequests  ServiceRequest[] @relation("Deleter")
+  serviceTypes     ServiceType[]    @relation("ServiceTypeAuthor")
   comments         RequestComment[]
   events           RequestEvent[]
   articles         KbArticle[]
@@ -207,11 +208,15 @@ model ServiceRequest {
   slaPausedAt      DateTime? @map("sla_paused_at")
   slaPausedMinutes Int       @default(0) @map("sla_paused_minutes")
 
+  // A request filed under a service type an administrator added (see ServiceType); `type` is then OTHER.
+  serviceTypeId String? @map("service_type_id")
+
   requester User  @relation("Requester", fields: [requesterId], references: [id], onDelete: Restrict)
   assignee  User? @relation("Assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   approver  User? @relation("Approver", fields: [approverId], references: [id], onDelete: SetNull)
   decidedBy User? @relation("Decider", fields: [decidedById], references: [id], onDelete: SetNull)
   deletedBy User? @relation("Deleter", fields: [deletedById], references: [id], onDelete: Restrict)
+  serviceType ServiceType? @relation(fields: [serviceTypeId], references: [id], onDelete: Restrict)
 
   comments RequestComment[]
   events   RequestEvent[]
@@ -223,6 +228,7 @@ model ServiceRequest {
   @@index([assigneeId, status])
   @@index([approverId, status])
   @@index([type])
+  @@index([serviceTypeId])
   @@map("tbl_service_requests")
 }
 
@@ -338,6 +344,40 @@ model AuditLog {
 }
 
 // Knowledge base article written by the IT team, searchable from the portal home page.
+/**
+ * A service type an administrator added from system management, on top of the ones built into the code
+ * (src/lib/request-types.ts). It sits in one of the built-in categories on the new-request page, with its own
+ * icon, description, SLA tier and type-specific fields. Requests filed under it carry `type` OTHER and point here.
+ */
+model ServiceType {
+  id          String   @id @default(cuid())
+  // Short identifier in the URL (/requests/new?service=<key>), letters, digits and dashes.
+  key         String   @unique
+  categoryKey String   @map("category_key")
+  // {th, lo, en}
+  name        Json
+  description Json
+  slaTier     SlaTier  @default(PROVISIONING) @map("sla_tier")
+  // Type-specific fields in the shape of src/lib/service-types.ts (FieldDef with localized labels).
+  fields      Json     @default("[]")
+  // The uploaded icon (PNG, JPEG, WebP or SVG, at most 512 KB) and its media type; null shows a coloured letter.
+  iconData    Bytes?   @map("icon_data")
+  iconType    String?  @map("icon_type")
+  // Colour of the icon tile when no icon is uploaded (a key of SERVICE_TYPE_COLORS).
+  color       String   @default("indigo")
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  createdBy User?            @relation("ServiceTypeAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  requests  ServiceRequest[]
+
+  @@index([isActive, categoryKey, sortOrder])
+  @@map("tbl_service_types")
+}
+
 model KbArticle {
   id          String   @id @default(cuid())
   title       String

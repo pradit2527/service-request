@@ -11,7 +11,7 @@ import { getI18n } from "@/lib/i18n-server";
 import { formatDateTime, formatNumber } from "@/lib/labels";
 import { isAdmin } from "@/lib/permissions";
 import { listOverdueApprovals, listRequests, type ListFilters } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS } from "@/lib/request-types";
+import { requestTypeLabel } from "@/lib/service-types";
 import { CURRENT_STATUSES, STATUS_LABEL, isValidStatus } from "@/lib/status";
 import { btnPrimary, btnSecondary, cardClass, inputClass } from "@/lib/ui";
 
@@ -127,7 +127,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
                 </div>
                 <p className="mt-1.5 truncate font-medium text-slate-900">{request.title}</p>
                 <p className="truncate text-xs text-slate-500">
-                  {t(REQUEST_TYPE_DEFS[request.type].label)} · {request.requester.name} · {formatDateTime(request.createdAt, lang)}
+                  {t(requestTypeLabel(request))} · {request.requester.name} · {formatDateTime(request.createdAt, lang)}
                 </p>
               </div>
               <div className="flex flex-wrap items-start gap-2">

@@ -1023,8 +1023,13 @@ export function isRequestType(value: unknown): value is RequestType {
  * it depends on is itself visible, so stale values of hidden fields never keep a dependent field alive.
  */
 export function visibleFieldNames(type: RequestType, values: Record<string, string | undefined>): Set<string> {
+  return visibleFieldNamesOf(REQUEST_TYPE_DEFS[type].fields, values);
+}
+
+/** The same for any field list, for the service types administrators add. */
+export function visibleFieldNamesOf(fields: readonly FieldDef[], values: Record<string, string | undefined>): Set<string> {
   const visible = new Set<string>();
-  for (const field of REQUEST_TYPE_DEFS[type].fields) {
+  for (const field of fields) {
     if (!field.showWhen) {
       visible.add(field.name);
     } else if (visible.has(field.showWhen.field) && field.showWhen.in.includes(values[field.showWhen.field] ?? "")) {
@@ -1046,12 +1051,17 @@ const MAX_TEXT = 200;
  * Hidden fields are ignored so stale values never reach the database. Error messages are written in `lang`.
  */
 export function validateDetails(type: RequestType, raw: Record<string, string | undefined>, lang: Lang): DetailsResult {
+  return validateFields(REQUEST_TYPE_DEFS[type].fields, raw, lang);
+}
+
+/** The same for any field list, for the service types administrators add. */
+export function validateFields(fields: readonly FieldDef[], raw: Record<string, string | undefined>, lang: Lang): DetailsResult {
   const t = makeT(lang);
   const values: Record<string, string | number> = {};
   const errors: Record<string, string> = {};
-  const visible = visibleFieldNames(type, raw);
+  const visible = visibleFieldNamesOf(fields, raw);
 
-  for (const field of REQUEST_TYPE_DEFS[type].fields) {
+  for (const field of fields) {
     if (!visible.has(field.name)) continue;
 
     const label = t(field.label);
@@ -1114,11 +1124,16 @@ export function validateDetails(type: RequestType, raw: Record<string, string | 
 
 /** Human-readable rows for the detail page: [label, display value], in `lang`. */
 export function describeDetails(type: RequestType, details: unknown, lang: Lang): { label: string; value: string }[] {
+  return describeFields(REQUEST_TYPE_DEFS[type].fields, details, lang);
+}
+
+/** The same for any field list, for the service types administrators add. */
+export function describeFields(fields: readonly FieldDef[], details: unknown, lang: Lang): { label: string; value: string }[] {
   const t = makeT(lang);
   const data = (details && typeof details === "object" ? details : {}) as Record<string, unknown>;
   const rows: { label: string; value: string }[] = [];
 
-  for (const field of REQUEST_TYPE_DEFS[type].fields) {
+  for (const field of fields) {
     const raw = data[field.name];
     if (raw === undefined || raw === null || raw === "") continue;
     const text = String(raw);

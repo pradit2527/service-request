@@ -22,10 +22,15 @@ import {
 import { useT } from "@/components/lang-provider";
 import { TypeIcon } from "@/components/type-icon";
 import type { RequestType } from "@/lib/request-types";
+import type { CustomIcon } from "@/lib/service-types";
 import { cardClass, inputClass } from "@/lib/ui";
 
 export type CatalogItem = {
   type: RequestType;
+  /** Where the card leads: the form of a built-in type, or of a service type an administrator added. */
+  href: string;
+  /** The uploaded icon or coloured tile of a service type an administrator added; null for a built-in type. */
+  icon?: CustomIcon | null;
   label: string;
   description: string;
   fulfillment: string;
@@ -137,9 +142,9 @@ export function RequestCatalog({ groups }: { groups: CatalogGroup[] }) {
                 {/* The same column width in every category, so the cards line up from one category to the next. */}
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-4 sm:p-5">
                   {group.items.map((item) => (
-                    <li key={item.type}>
+                    <li key={item.href}>
                       <Link
-                        href={`/requests/new?type=${item.type}`}
+                        href={item.href}
                         className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-white p-3.5 ring-1 ring-slate-200 ring-inset transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-50/40 hover:shadow-lift hover:ring-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
                       >
                         <span
@@ -147,7 +152,7 @@ export function RequestCatalog({ groups }: { groups: CatalogGroup[] }) {
                           aria-hidden
                         />
                         <div className="flex items-start gap-3">
-                          <TypeIcon type={item.type} size="md" />
+                          <TypeIcon type={item.type} size="md" custom={item.icon} />
                           <div className="min-w-0 flex-1">
                             <h3 className="text-sm leading-tight font-semibold text-slate-900 group-hover:text-emerald-800">{item.label}</h3>
                             <p className="mt-1 text-xs leading-relaxed text-slate-500">{item.description}</p>

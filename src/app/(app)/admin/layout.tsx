@@ -14,9 +14,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <PageHeader
         title={t("จัดการระบบ", "ຈັດການລະບົບ", "System management")}
         description={t(
-          "เพิ่ม ดู แก้ไข และลบทุกอย่างในระบบ: ผู้ใช้ คำขอและข้อความ บทความฐานความรู้ อุปกรณ์ที่เข้าสู่ระบบ และตัวนับเลขที่",
-          "ເພີ່ມ, ເບິ່ງ, ແກ້ໄຂ ແລະ ລຶບທຸກຢ່າງໃນລະບົບ: ຜູ້ໃຊ້, ຄຳຂໍ ແລະ ຂໍ້ຄວາມ, ບົດຄວາມຖານຄວາມຮູ້, ອຸປະກອນທີ່ເຂົ້າສູ່ລະບົບ ແລະ ຕົວນັບເລກທີ່",
-          "Add, view, edit and delete everything in the system: users, requests and their messages, knowledge base articles, signed-in devices and running numbers",
+          "เพิ่ม ดู แก้ไข และลบทุกอย่างในระบบ: ผู้ใช้ คำขอและข้อความ บทความฐานความรู้ ประเภทบริการ อุปกรณ์ที่เข้าสู่ระบบ และตัวนับเลขที่",
+          "ເພີ່ມ, ເບິ່ງ, ແກ້ໄຂ ແລະ ລຶບທຸກຢ່າງໃນລະບົບ: ຜູ້ໃຊ້, ຄຳຂໍ ແລະ ຂໍ້ຄວາມ, ບົດຄວາມຖານຄວາມຮູ້, ປະເພດບໍລິການ, ອຸປະກອນທີ່ເຂົ້າສູ່ລະບົບ ແລະ ຕົວນັບເລກທີ່",
+          "Add, view, edit and delete everything in the system: users, requests and their messages, knowledge base articles, service types, signed-in devices and running numbers",
         )}
       />
       <AdminTabs
@@ -29,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           // The account security policy and the system data are for administrators only; a manager does not see the tabs.
           ...(isAdmin(user)
             ? [
+                { href: "/admin/service-types", label: t("ประเภทบริการ", "ປະເພດບໍລິການ", "Service types") },
                 { href: "/admin/security", label: t("นโยบายความปลอดภัย", "ນະໂຍບາຍຄວາມປອດໄພ", "Security policy") },
                 { href: "/admin/data", label: t("ข้อมูลระบบ", "ຂໍ້ມູນລະບົບ", "System data") },
               ]

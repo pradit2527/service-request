@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { saveRequestByAdmin } from "@/app/actions/admin-requests";
 import { useT } from "@/components/lang-provider";
 import { PRIORITIES, PRIORITY_LABEL, ROLE_LABEL, type Priority, type Role } from "@/lib/labels";
-import { REQUEST_CATEGORIES, REQUEST_TYPE_DEFS, visibleFieldNames, type RequestType } from "@/lib/request-types";
+import { REQUEST_CATEGORIES, REQUEST_TYPE_DEFS, visibleFieldNamesOf, type FieldDef, type RequestType } from "@/lib/request-types";
 import { SLA_TIERS, SLA_TIER_DEF, type SlaTier } from "@/lib/sla";
 import { CURRENT_STATUSES, STATUS_LABEL, type RequestStatus } from "@/lib/status";
 import { submitWithoutReset } from "@/lib/submit-without-reset";
@@ -50,7 +50,18 @@ function SectionTitle({ title, hint }: { title: string; hint?: string }) {
  * narrow them by role. The current holder of a field stays selectable even when deactivated, so saving another
  * field never silently changes them.
  */
-export function AdminRequestForm({ request, people, saved = false }: { request: FullEditableRequest; people: Person[]; saved?: boolean }) {
+export function AdminRequestForm({
+  request,
+  people,
+  saved = false,
+  serviceType = null,
+}: {
+  request: FullEditableRequest;
+  people: Person[];
+  saved?: boolean;
+  /** Set when the request was filed under a service type an administrator added: its name and its own fields. */
+  serviceType?: { name: string; fields: FieldDef[] } | null;
+}) {
   const t = useT();
   const [state, action, pending] = useActionState(saveRequestByAdmin, undefined);
   const errors = state?.fieldErrors ?? {};
@@ -59,8 +70,8 @@ export function AdminRequestForm({ request, people, saved = false }: { request: 
   const [type, setType] = useState<RequestType>(request.type);
   const [details, setDetails] = useState<Record<string, string>>(request.details);
   const [status, setStatus] = useState<RequestStatus>(request.status);
-  const fields = REQUEST_TYPE_DEFS[type].fields;
-  const visible = visibleFieldNames(type, details);
+  const fields = serviceType ? serviceType.fields : REQUEST_TYPE_DEFS[type].fields;
+  const visible = visibleFieldNamesOf(fields, details);
 
   const isCurrent = (id: string) => id !== "" && [request.requesterId, request.approverId, request.assigneeId].includes(id);
   const active = people.filter((person) => person.isActive || isCurrent(person.id));
@@ -194,6 +205,13 @@ export function AdminRequestForm({ request, people, saved = false }: { request: 
           <label htmlFor="type" className={labelClass}>
             {t("ประเภทคำขอ", "ປະເພດຄຳຂໍ", "Request type")}
           </label>
+          {serviceType ? (
+            <>
+              <input type="hidden" name="type" value={type} />
+              <p id="type" className={`${inputClass} bg-slate-50 text-slate-700`}>{serviceType.name}</p>
+              <p className={helpTextClass}>{t("ประเภทบริการที่สร้างเองในหน้าจัดการระบบ เปลี่ยนประเภทจากหน้านี้ไม่ได้", "ປະເພດບໍລິການທີ່ສ້າງເອງໃນໜ້າຈັດການລະບົບ ປ່ຽນປະເພດຈາກໜ້ານີ້ບໍ່ໄດ້", "A service type added in system management; the type cannot be changed here")}</p>
+            </>
+          ) : (
           <select
             id="type"
             name="type"
@@ -214,10 +232,11 @@ export function AdminRequestForm({ request, people, saved = false }: { request: 
               </optgroup>
             ))}
           </select>
+          )}
           {errors.type ? (
             <p className={errorTextClass}>{errors.type}</p>
           ) : (
-            type !== request.type && (
+            !serviceType && type !== request.type && (
               <p className={helpTextClass}>
                 {t("เปลี่ยนประเภทแล้ว ข้อมูลเฉพาะประเภทเดิมจะถูกแทนที่ด้วยที่กรอกด้านล่าง", "ປ່ຽນປະເພດແລ້ວ ຂໍ້ມູນສະເພາະປະເພດເດີມຈະຖືກແທນທີ່ດ້ວຍທີ່ກອກລຸ່ມນີ້", "The type has changed: the old type-specific details are replaced by what you enter below")}
               </p>

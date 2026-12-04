@@ -19,6 +19,9 @@ import { REQUEST_STATUSES, type RequestStatus } from "./status";
 
 export const PAGE_SIZE = 14;
 
+/** What a request row carries about the service type it was filed under (never the icon bytes). */
+export const serviceTypeBadgeSelect = { id: true, key: true, name: true, iconType: true, color: true, updatedAt: true } satisfies Prisma.ServiceTypeSelect;
+
 const rowSelect = {
   id: true,
   requestNo: true,
@@ -39,6 +42,7 @@ const rowSelect = {
   deletedAt: true,
   requester: { select: { name: true } },
   assignee: { select: { name: true } },
+  serviceType: { select: serviceTypeBadgeSelect },
 } satisfies Prisma.ServiceRequestSelect;
 
 export type RequestRow = Prisma.ServiceRequestGetPayload<{ select: typeof rowSelect }>;
@@ -113,6 +117,7 @@ export async function getRequestDetail(viewer: Viewer, id: string) {
       requester: { select: { id: true, name: true, email: true, department: true, phone: true } },
       assignee: { select: { id: true, name: true } },
       approver: { select: { id: true, name: true, department: true } },
+      serviceType: { select: { ...serviceTypeBadgeSelect, fields: true, slaTier: true } },
       decidedBy: { select: { name: true } },
       deletedBy: { select: { name: true } },
       comments: {
@@ -517,4 +522,44 @@ export async function listAuditLogs(requestedPage: number) {
     take: PAGE_SIZE,
   });
   return { items: rows, total, page, pageCount };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Service types added by administrators
+// ---------------------------------------------------------------------------------------------
+
+/** The service types people can file a request under right now, for the catalogue. */
+export function listActiveServiceTypes() {
+  return db.serviceType.findMany({
+    where: { isActive: true },
+    select: { ...serviceTypeBadgeSelect, categoryKey: true, description: true, slaTier: true },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+}
+
+/** One active service type by its key in the URL, with its fields, for the new-request form. */
+export function getActiveServiceType(key: string) {
+  return db.serviceType.findFirst({
+    where: { key, isActive: true },
+    select: { ...serviceTypeBadgeSelect, categoryKey: true, description: true, slaTier: true, fields: true },
+  });
+}
+
+/** Every service type, hidden ones included, with how many requests use each, for system management. */
+export function listServiceTypesForAdmin() {
+  return db.serviceType.findMany({
+    select: {
+      ...serviceTypeBadgeSelect,
+      categoryKey: true,
+      description: true,
+      slaTier: true,
+      fields: true,
+      isActive: true,
+      sortOrder: true,
+      createdAt: true,
+      createdBy: { select: { name: true } },
+      _count: { select: { requests: true } },
+    },
+    orderBy: [{ categoryKey: "asc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
+  });
 }

@@ -9,7 +9,7 @@ import { db } from "./db";
 import type { Role } from "./labels";
 import { paginate } from "./pagination";
 import type { Viewer } from "./permissions";
-import { PAGE_SIZE } from "./queries";
+import { PAGE_SIZE, serviceTypeBadgeSelect } from "./queries";
 import { parseRequestReportParams, requestReportScope, type RequestReportParams, type UserReportParams } from "./report-params";
 import { approvalOutcome, type ApprovalOutcome, type SummarySubject } from "./report-summary";
 import { buildRequestReportWhere, buildSummaryWhere, buildUserReportWhere } from "./report-where";
@@ -34,6 +34,7 @@ const requestReportSelect = {
   requester: { select: { name: true } },
   assignee: { select: { name: true } },
   approver: { select: { name: true } },
+  serviceType: { select: serviceTypeBadgeSelect },
   // The manager's decision is the first change out of "waiting for approval".
   events: {
     where: { action: "STATUS_CHANGED", fromValue: "PENDING_APPROVAL" },

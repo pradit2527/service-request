@@ -20,9 +20,12 @@ export const AUDIT_ACTIONS = [
   "SESSION_REVOKED",
   "COUNTER_UPDATED",
   "DATA_PURGED",
+  "SERVICE_TYPE_CREATED",
+  "SERVICE_TYPE_UPDATED",
+  "SERVICE_TYPE_DELETED",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
-export type AuditEntity = "USER" | "KB_ARTICLE" | "SECURITY_POLICY" | "COUNTER" | "SYSTEM";
+export type AuditEntity = "USER" | "KB_ARTICLE" | "SECURITY_POLICY" | "COUNTER" | "SYSTEM" | "SERVICE_TYPE";
 
 export const AUDIT_ACTION_LABEL: Record<AuditAction, Localized> = {
   USER_CREATED: l("เพิ่มผู้ใช้", "ເພີ່ມຜູ້ໃຊ້", "User added"),
@@ -40,6 +43,9 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, Localized> = {
   SESSION_REVOKED: l("ออกจากระบบอุปกรณ์ของผู้ใช้", "ອອກລະບົບອຸປະກອນຂອງຜູ້ໃຊ້", "A user's device signed out"),
   COUNTER_UPDATED: l("แก้ตัวนับเลขที่คำขอ", "ແກ້ຕົວນັບເລກທີ່ຄຳຂໍ", "Request number counter changed"),
   DATA_PURGED: l("ล้างข้อมูลเก่า", "ລ້າງຂໍ້ມູນເກົ່າ", "Old data cleared"),
+  SERVICE_TYPE_CREATED: l("เพิ่มประเภทบริการ", "ເພີ່ມປະເພດບໍລິການ", "Service type added"),
+  SERVICE_TYPE_UPDATED: l("แก้ไขประเภทบริการ", "ແກ້ໄຂປະເພດບໍລິການ", "Service type edited"),
+  SERVICE_TYPE_DELETED: l("ลบประเภทบริการ", "ລຶບປະເພດບໍລິການ", "Service type deleted"),
 };
 
 const MAX_SUMMARY = 300;
