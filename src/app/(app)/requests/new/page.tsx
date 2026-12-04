@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ChevronRight, ClipboardList, Info } from "lucide-react";
 import { RequestCatalog, type CatalogGroup } from "@/components/request-catalog";
 import { RequestForm } from "@/components/request-form";
@@ -9,7 +10,7 @@ import { requireUser } from "@/lib/dal";
 import { getI18n, getT } from "@/lib/i18n-server";
 import { formatDate } from "@/lib/labels";
 import { activeStandIns, listApprovers } from "@/lib/queries";
-import { REQUEST_CATEGORIES, REQUEST_TYPE_DEFS, isRequestType } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, openCategories } from "@/lib/request-types";
 import { todayBangkok } from "@/lib/request-number";
 import { classifyTier, formatFulfillmentRange } from "@/lib/sla";
 import { slaHolidayList } from "@/lib/sla-calendar";
@@ -78,10 +79,14 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   const user = await requireUser();
   const { type } = await searchParams;
 
+  // A type whose category was retired: back to the catalog, which no longer lists it.
+  if (isRequestType(type) && !canFileRequestType(type)) redirect("/requests/new");
+
   if (!isRequestType(type)) {
-    const groups: CatalogGroup[] = REQUEST_CATEGORIES.map((category) => ({
+    const groups: CatalogGroup[] = openCategories().map((category) => ({
       key: category.key,
       label: t(category.label),
+      description: t(category.description),
       items: category.types.map((requestType) => ({
         type: requestType,
         label: t(REQUEST_TYPE_DEFS[requestType].label),
@@ -102,10 +107,10 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           )}
         />
 
-        <div className="flex gap-2.5 rounded-xl bg-white px-3.5 py-2.5 text-xs text-slate-600 ring-1 ring-slate-200 ring-inset">
+        {/* One flowing paragraph, so the note takes as little height as the width allows. */}
+        <div className="flex gap-2.5 rounded-xl bg-white px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 ring-1 ring-slate-200 ring-inset">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" aria-hidden />
-          <div className="space-y-0.5">
-            <p>
+          <p>
               {t("ฟอร์มนี้สำหรับ", "ແບບຟອມນີ້ສຳລັບ", "This form is for")} <b className="text-slate-900">{t("คำขอบริการ", "ຄຳຂໍບໍລິການ", "service requests")}</b>{" "}
               {t("ที่วางแผนล่วงหน้าได้ หากอุปกรณ์หรือระบบ", "ທີ່ວາງແຜນລ່ວງໜ້າໄດ້ ຖ້າອຸປະກອນ ຫຼື ລະບົບ", "that can be planned in advance. If equipment or a system is")}{" "}
               <b className="text-slate-900">{t("เสีย / ใช้งานไม่ได้", "ເສຍ / ໃຊ້ງານບໍ່ໄດ້", "broken / not working")}</b>{" "}
@@ -113,26 +118,21 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
                 "(Incident) กรุณาแจ้งทีม IT ตามช่องทางแจ้งปัญหาเดิมของบริษัท",
                 "(Incident) ກະລຸນາແຈ້ງທີມ IT ຜ່ານຊ່ອງທາງແຈ້ງບັນຫາເດີມຂອງບໍລິສັດ",
                 "(Incident), please report it to the IT team through the company's usual reporting channel.",
-              )}
-            </p>
-            <p>
+              )}{" "}
               {t("หากต้องการ", "ຖ້າຕ້ອງການ", "To")}{" "}
               <b className="text-slate-900">{t("เพิ่ม / ลด / แก้ไขฟังก์ชันของซอฟต์แวร์", "ເພີ່ມ / ຫຼຸດ / ແກ້ໄຂຟັງຊັນຂອງຊອບແວ", "add, remove or change software functionality")}</b>{" "}
               {t(
                 "(Change Request) ซึ่งต้องประเมิน Manday / งบประมาณ ไม่ใช่คำขอบริการ กรุณาแจ้งผ่านช่องทาง CR",
                 "(Change Request) ທີ່ຕ້ອງປະເມີນ Manday / ງົບປະມານ ບໍ່ແມ່ນຄຳຂໍບໍລິການ ກະລຸນາແຈ້ງຜ່ານຊ່ອງທາງ CR",
                 "(a Change Request), which needs a man-day / budget estimate, use the CR channel. It is not a service request.",
-              )}
-            </p>
-            <p>
+              )}{" "}
               <b className="text-slate-900">{t("ทุกคำขอ", "ທຸກຄຳຂໍ", "Every request")}</b>{" "}
               {t(
                 "ต้องได้รับอนุมัติจากหัวหน้างานก่อน ทีม IT จึงจะเริ่มดำเนินการ",
                 "ຕ້ອງໄດ້ຮັບອະນຸມັດຈາກຫົວໜ້າກ່ອນ ທີມ IT ຈຶ່ງຈະເລີ່ມດຳເນີນການ",
                 "must be approved by a manager before the IT team starts the work",
               )}
-            </p>
-          </div>
+          </p>
         </div>
 
         <RequestCatalog groups={groups} />

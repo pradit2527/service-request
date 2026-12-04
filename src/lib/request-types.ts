@@ -127,6 +127,9 @@ export const REQUEST_CATEGORIES = [
     ),
     audience: ["client", "internal"],
     types: ["CONSULTATION", "TRAINING", "DOCUMENT"],
+    // Taken off the new-request page (December 2026). Requests filed before keep their type, reports and filters
+    // still know it, but nobody can file a new one.
+    retired: true,
   },
   {
     key: "cloud",
@@ -218,11 +221,23 @@ export const REQUEST_CATEGORIES = [
   description: Localized;
   audience: readonly RequestAudience[];
   types: readonly RequestType[];
+  retired?: true;
 }[];
 
 /** The category a request type is listed under. */
 export function categoryOf(type: RequestType) {
   return REQUEST_CATEGORIES.find((category) => (category.types as readonly RequestType[]).includes(type))!;
+}
+
+/** The categories people can file a request under today: the retired ones are left out. */
+export function openCategories() {
+  return REQUEST_CATEGORIES.filter((category) => !("retired" in category && category.retired));
+}
+
+/** Whether a new request of this type can be filed (its category is not retired). */
+export function canFileRequestType(type: RequestType): boolean {
+  const category = categoryOf(type);
+  return !("retired" in category && category.retired);
 }
 
 export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {

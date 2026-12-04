@@ -1,12 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { ChevronDown, Clock } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AppWindow,
+  BrainCircuit,
+  Cable,
+  Clock,
+  Cloud,
+  Database,
+  GraduationCap,
+  KeyRound,
+  Laptop,
+  LifeBuoy,
+  Rocket,
+  Search,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useT } from "@/components/lang-provider";
 import { TypeIcon } from "@/components/type-icon";
 import type { RequestType } from "@/lib/request-types";
-import { cardClass, helpTextClass, inputClass, labelClass } from "@/lib/ui";
+import { cardClass, inputClass } from "@/lib/ui";
 
 export type CatalogItem = {
   type: RequestType;
@@ -18,182 +34,146 @@ export type CatalogItem = {
 export type CatalogGroup = {
   key: string;
   label: string;
+  description: string;
   items: CatalogItem[];
 };
 
+// One icon and colour per category, shown on the category's heading.
+const GROUP_STYLE: Record<string, { icon: LucideIcon; chip: string }> = {
+  access: { icon: KeyRound, chip: "from-violet-400 to-purple-600 shadow-violet-500/30" },
+  data: { icon: Database, chip: "from-teal-400 to-cyan-600 shadow-teal-500/30" },
+  deploy: { icon: Rocket, chip: "from-orange-400 to-rose-500 shadow-orange-500/30" },
+  training: { icon: GraduationCap, chip: "from-yellow-400 to-amber-600 shadow-amber-500/30" },
+  cloud: { icon: Cloud, chip: "from-sky-400 to-blue-600 shadow-blue-500/30" },
+  software: { icon: AppWindow, chip: "from-pink-400 to-rose-500 shadow-rose-500/30" },
+  hardware: { icon: Laptop, chip: "from-indigo-400 to-blue-600 shadow-indigo-500/30" },
+  workplace: { icon: Cable, chip: "from-cyan-400 to-sky-600 shadow-cyan-500/30" },
+  security: { icon: ShieldCheck, chip: "from-emerald-400 to-green-600 shadow-emerald-500/30" },
+  people: { icon: Users, chip: "from-lime-400 to-green-600 shadow-lime-500/30" },
+  ai: { icon: BrainCircuit, chip: "from-fuchsia-400 to-violet-600 shadow-violet-500/30" },
+  other: { icon: LifeBuoy, chip: "from-slate-400 to-slate-600 shadow-slate-500/25" },
+};
+
 /**
- * The request types people choose from, as one dropdown grouped by category, each type with its icon and
- * target time. Choosing a type opens its form straight away (the same page the cards used to open).
- *
- * It is a custom listbox because the options of a native <select> cannot show icons. Keyboard: arrows,
- * Home/End, Enter or Space to choose, Escape to close, and typing the first letters of a name jumps to it.
+ * Every request type people can choose from, laid out in the open: one section per category, and in it one card
+ * per type with its icon, name, what it is for and the target fulfillment time. Clicking a card opens that type's
+ * form. The search box narrows the cards as the person types (name, description and category are matched, in the
+ * browser), so nothing is hidden behind a dropdown.
  */
 export function RequestCatalog({ groups }: { groups: CatalogGroup[] }) {
   const t = useT();
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const root = useRef<HTMLDivElement>(null);
-  const typed = useRef({ text: "", at: 0 });
-  const uid = useId();
+  const [query, setQuery] = useState("");
 
-  const items = groups.flatMap((group) => group.items);
-  const total = items.length;
-  // Index of the first item of each group in the flat list, for the keyboard and aria-activedescendant.
-  const starts = groups.map((_, index) => groups.slice(0, index).reduce((sum, group) => sum + group.items.length, 0));
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
-
-  useEffect(() => {
-    if (open) document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
-  }, [open, active, uid]);
-
-  function choose(type: RequestType) {
-    setOpen(false);
-    startTransition(() => router.push(`/requests/new?type=${encodeURIComponent(type)}`));
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (pending || total === 0) return;
-    switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        if (open) setActive((index) => Math.min(total - 1, index + 1));
-        else setOpen(true);
-        return;
-      case "ArrowUp":
-        event.preventDefault();
-        if (open) setActive((index) => Math.max(0, index - 1));
-        else setOpen(true);
-        return;
-      case "Home":
-      case "End":
-        if (!open) return;
-        event.preventDefault();
-        setActive(event.key === "Home" ? 0 : total - 1);
-        return;
-      case "Enter":
-      case " ":
-        event.preventDefault();
-        if (open) choose(items[active].type);
-        else setOpen(true);
-        return;
-      case "Escape":
-        if (open) {
-          event.preventDefault();
-          setOpen(false);
-        }
-        return;
-      case "Tab":
-        setOpen(false);
-        return;
-    }
-    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      // Type-ahead: letters typed in quick succession are matched against the start of each name.
-      const now = Date.now();
-      const text = now - typed.current.at > 700 ? event.key : typed.current.text + event.key;
-      typed.current = { text, at: now };
-      const needle = text.toLowerCase();
-      const found = items.findIndex((item) => item.label.toLowerCase().startsWith(needle));
-      if (found >= 0) {
-        setOpen(true);
-        setActive(found);
-      }
-    }
-  }
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const needle = query.trim().toLowerCase();
+  const visible = groups
+    .map((group) => ({
+      ...group,
+      items: needle
+        ? group.items.filter((item) => `${item.label} ${item.description} ${group.label}`.toLowerCase().includes(needle))
+        : group.items,
+    }))
+    .filter((group) => group.items.length > 0);
+  const shown = visible.reduce((sum, group) => sum + group.items.length, 0);
 
   return (
-    <section className={`${cardClass} p-4 sm:p-6`}>
-      <label id={`${uid}-label`} htmlFor={`${uid}-trigger`} className={labelClass}>
-        {t("ประเภทบริการ", "ປະເພດບໍລິການ", "Type of service")}{" "}
-        <span className="font-normal text-slate-400 tabular-nums">· {t(`${total} ประเภท`, `${total} ປະເພດ`, `${total} types`)}</span>
-      </label>
-
-      <div ref={root} className="relative max-w-2xl">
-        <button
-          id={`${uid}-trigger`}
-          type="button"
-          role="combobox"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-controls={`${uid}-list`}
-          aria-labelledby={`${uid}-label`}
-          aria-describedby={`${uid}-help`}
-          aria-activedescendant={open ? `${uid}-opt-${active}` : undefined}
-          disabled={pending}
-          onClick={() => setOpen((value) => !value)}
-          onKeyDown={onKeyDown}
-          className={`${inputClass} flex items-center justify-between gap-3 py-3! text-left sm:text-base!`}
-        >
-          <span className="truncate text-slate-500">
-            {pending
-              ? t("กำลังเปิดแบบฟอร์ม...", "ກຳລັງເປີດແບບຟອມ...", "Opening the form...")
-              : t("— เลือกประเภทบริการ —", "— ເລືອກປະເພດບໍລິການ —", "— Choose a type of service —")}
-          </span>
-          <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-
-        {open && (
-          <div
-            id={`${uid}-list`}
-            role="listbox"
-            aria-labelledby={`${uid}-label`}
-            className="absolute z-30 mt-1.5 max-h-[min(32rem,calc(100dvh-14rem))] w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lift"
-          >
-            {groups.map((group, groupIndex) => (
-              <div key={group.key} role="group" aria-labelledby={`${uid}-group-${group.key}`}>
-                <p
-                  id={`${uid}-group-${group.key}`}
-                  className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-slate-400 uppercase"
-                >
-                  {group.label}
-                </p>
-                {group.items.map((item, itemIndex) => {
-                  const index = starts[groupIndex] + itemIndex;
-                  return (
-                    <div
-                      key={item.type}
-                      id={`${uid}-opt-${index}`}
-                      role="option"
-                      aria-selected={index === active}
-                      title={item.description}
-                      // Keep the focus on the button, so the keyboard keeps working after a mouse click.
-                      onMouseDown={(event) => event.preventDefault()}
-                      onMouseEnter={() => setActive(index)}
-                      onClick={() => choose(item.type)}
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] ${
-                        index === active ? "bg-emerald-50 text-emerald-900" : "text-slate-800"
-                      }`}
-                    >
-                      <TypeIcon type={item.type} size="xs" />
-                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-violet-700 ring-1 ring-violet-200 ring-inset">
-                        <Clock className="h-3 w-3" aria-hidden />≤ {item.fulfillment}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        )}
+    <div className="space-y-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-slate-600">
+          {t(`ทั้งหมด ${total} ประเภท ใน ${groups.length} กลุ่ม`, `ທັງໝົດ ${total} ປະເພດ ໃນ ${groups.length} ກຸ່ມ`, `${total} types in ${groups.length} groups`)}
+          {" · "}
+          {t("กดการ์ดเพื่อเปิดแบบฟอร์ม", "ກົດກາດເພື່ອເປີດແບບຟອມ", "Click a card to open its form")}
+        </p>
+        <div className="relative sm:w-80">
+          <label htmlFor="catalog-search" className="sr-only">
+            {t("ค้นหาประเภทคำขอ", "ຄົ້ນຫາປະເພດຄຳຂໍ", "Search request types")}
+          </label>
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input
+            id="catalog-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("ค้นหา เช่น Firewall, Backup, สิทธิ์", "ຄົ້ນຫາ ເຊັ່ນ Firewall, Backup, ສິດ", "Search, e.g. firewall, backup, access")}
+            className={`${inputClass} py-2! pl-10`}
+          />
+        </div>
       </div>
 
-      <p id={`${uid}-help`} className={helpTextClass} role="status" aria-live="polite">
-        {t(
-          "เลือกแล้วระบบจะเปิดแบบฟอร์มของประเภทนั้นให้ทันที ตัวเลข ≤ คือเวลาส่งมอบเป้าหมาย (นับเวลาทำการ)",
-          "ເລືອກແລ້ວລະບົບຈະເປີດແບບຟອມຂອງປະເພດນັ້ນໃຫ້ທັນທີ ຕົວເລກ ≤ ແມ່ນເວລາສົ່ງມອບເປົ້າໝາຍ (ນັບເວລາເຮັດວຽກ)",
-          "Once you choose, the form for that type opens right away. The ≤ figure is the target fulfillment time (business hours).",
-        )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {t(`พบ ${shown} ประเภท`, `ພົບ ${shown} ປະເພດ`, `${shown} ${shown === 1 ? "type" : "types"} found`)}
       </p>
-    </section>
+
+      {visible.length === 0 ? (
+        <p className={`${cardClass} px-4 py-10 text-center text-sm text-slate-500`}>
+          {t(
+            "ไม่พบประเภทคำขอที่ตรงกับคำค้น ลองใช้คำอื่น หรือเลือกประเภท “อื่นๆ”",
+            "ບໍ່ພົບປະເພດຄຳຂໍທີ່ກົງກັບຄຳຄົ້ນຫາ ລອງໃຊ້ຄຳອື່ນ ຫຼື ເລືອກປະເພດ “ອື່ນໆ”",
+            "No request types match your search. Try another word, or choose “Other”.",
+          )}
+        </p>
+      ) : (
+        <div className="space-y-4">
+          {visible.map((group) => {
+            const { icon: GroupIcon, chip } = GROUP_STYLE[group.key] ?? GROUP_STYLE.other;
+            const count = group.items.length;
+            return (
+              <section key={group.key} aria-labelledby={`group-${group.key}`} className={`${cardClass} overflow-hidden`}>
+                <header className="flex items-start gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">
+                  <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br text-white shadow-md ${chip}`} aria-hidden>
+                    <GroupIcon className="h-[18px] w-[18px]" strokeWidth={2} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 id={`group-${group.key}`} className="text-sm leading-snug font-semibold text-slate-900">
+                      {group.label}{" "}
+                      <span className="text-xs font-medium text-slate-400 tabular-nums">
+                        · {t(`${count} ประเภท`, `${count} ປະເພດ`, `${count} ${count === 1 ? "type" : "types"}`)}
+                      </span>
+                    </h2>
+                    <p className="mt-0.5 text-xs leading-snug text-slate-500">{group.description}</p>
+                  </div>
+                </header>
+
+                {/* The same column width in every category, so the cards line up from one category to the next. */}
+                <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-4 sm:p-5">
+                  {group.items.map((item) => (
+                    <li key={item.type}>
+                      <Link
+                        href={`/requests/new?type=${item.type}`}
+                        className="group relative flex h-full flex-col overflow-hidden rounded-xl bg-white p-3.5 ring-1 ring-slate-200 ring-inset transition duration-200 hover:-translate-y-0.5 hover:bg-emerald-50/40 hover:shadow-lift hover:ring-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:outline-none"
+                      >
+                        <span
+                          className="absolute inset-y-0 left-0 w-1 bg-linear-to-b from-emerald-400 to-teal-500 opacity-0 transition-opacity group-hover:opacity-100"
+                          aria-hidden
+                        />
+                        <div className="flex items-start gap-3">
+                          <TypeIcon type={item.type} size="md" />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm leading-tight font-semibold text-slate-900 group-hover:text-emerald-800">{item.label}</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-500">{item.description}</p>
+                          </div>
+                        </div>
+                        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-violet-700 ring-1 ring-violet-200 ring-inset"
+                            title={t("เวลาส่งมอบเป้าหมาย (นับเวลาทำการ)", "ເວລາສົ່ງມອບເປົ້າໝາຍ (ນັບເວລາເຮັດວຽກ)", "Target fulfillment time (business hours)")}
+                          >
+                            <Clock className="h-3 w-3" aria-hidden />
+                            {t(`ส่งมอบ ≤ ${item.fulfillment}`, `ສົ່ງມອບ ≤ ${item.fulfillment}`, `Fulfillment ≤ ${item.fulfillment}`)}
+                          </span>
+                          <span className="text-xs font-medium text-emerald-700 opacity-0 transition-opacity group-hover:opacity-100">
+                            {t("เปิดแบบฟอร์ม →", "ເປີດແບບຟອມ →", "Open form →")}
+                          </span>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

@@ -35,7 +35,7 @@
 | Deployment & Configuration (ลูกค้า) | ขอปรับตั้งค่าระบบ | Provisioning |
 | | ขอ Scheduled Deployment / Hotfix | Hotfix → Standard · Scheduled → Provisioning |
 | | ขอ Backup / Restore ข้อมูล | Snapshot → Standard · Restore → Provisioning |
-| Training & Advisory (ลูกค้า + ภายใน) | ขอคำปรึกษา (รวมการต่อเชื่อม API ก่อนทำ CR และช่วยตั้งค่าเครื่องมือพื้นฐาน เช่น SSH Key / VPN) | Standard |
+| Training & Advisory (ลูกค้า + ภายใน) — **ปิดรับแล้ว** ตั้งแต่ธันวาคม 2026: ไม่แสดงในหน้าสร้างคำขอ คำขอเดิมยังเปิดดูและออกรายงานได้ | ขอคำปรึกษา (รวมการต่อเชื่อม API ก่อนทำ CR และช่วยตั้งค่าเครื่องมือพื้นฐาน เช่น SSH Key / VPN) | Standard |
 | | ขอจัดอบรมการใช้งานระบบ | Complex |
 | | ขอเอกสาร / คู่มือ / API Documentation | Standard |
 | Cloud & Infrastructure (ภายใน) | ขอสร้าง Environment ใหม่ · Server บน AWS · Database (Supabase / MongoDB) | Complex |

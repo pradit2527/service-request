@@ -38,17 +38,15 @@ export async function openAs(browser: Browser, who: Person): Promise<Page> {
 }
 
 /**
- * Files a consultation request as the person the page is signed in as, naming `approver` as the approving manager,
- * and returns the address of the new request (/requests/<id>).
+ * Files an "Other" request as the person the page is signed in as, naming `approver` as the approving manager, and
+ * returns the address of the new request (/requests/<id>). "Other" has no type-specific fields, so the helper only
+ * depends on the common ones.
  */
 export async function fileConsultation(page: Page, subject: string, approver: string): Promise<string> {
   await page.goto("/requests/new");
-  await page.getByRole("combobox", { name: /Type of service/ }).click();
-  await page.getByRole("option", { name: /Request a consultation/ }).click();
+  await page.getByRole("link", { name: /^Other/ }).click();
   await expect(page.locator("#title")).toBeVisible();
 
-  await page.selectOption("#d_topic", "system-usage");
-  await page.selectOption("#d_channel", "message");
   await page.fill("#title", subject);
   await page.fill("#description", "E2E test: we need advice on setting up the shared folder for the new team.");
   await page.fill("#neededBy", new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10));

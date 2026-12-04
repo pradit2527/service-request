@@ -26,7 +26,7 @@ import {
   isWaitingForAssignment,
 } from "@/lib/permissions";
 import { counterKey, currentYearBangkok, formatRequestNo, todayBangkok } from "@/lib/request-number";
-import { REQUEST_TYPE_DEFS, isRequestType, validateDetails } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, validateDetails } from "@/lib/request-types";
 import {
   SLA_TIERS,
   SLA_TIER_DEF,
@@ -122,6 +122,9 @@ export async function createRequest(_prev: ActionState, formData: FormData): Pro
 
   const type = formData.get("type");
   if (!isRequestType(type)) return { error: t("ประเภทคำขอไม่ถูกต้อง", "ປະເພດຄຳຂໍບໍ່ຖືກຕ້ອງ", "Invalid request type") };
+  if (!canFileRequestType(type)) {
+    return { error: t("ประเภทคำขอนี้ปิดรับแล้ว กรุณาเลือกประเภทอื่น", "ປະເພດຄຳຂໍນີ້ປິດຮັບແລ້ວ ກະລຸນາເລືອກປະເພດອື່ນ", "This request type is no longer offered. Please choose another") };
+  }
 
   const core = createSchema(t).safeParse({
     title: formData.get("title") ?? "",

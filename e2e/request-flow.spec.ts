@@ -9,7 +9,7 @@ test.describe.serial("a request from filing to completion", () => {
 
   const status = (page: Page, text: string) => page.getByText(text, { exact: true }).first();
 
-  test("an employee files a consultation request", async ({ browser }) => {
+  test("an employee files a request", async ({ browser }) => {
     const page = await openAs(browser, "employee");
     requestPath = await fileConsultation(page, subject, PEOPLE.manager);
 
@@ -79,8 +79,7 @@ test.describe.serial("a request from filing to completion", () => {
   test("a request is refused when the required details are missing", async ({ browser }) => {
     const page = await openAs(browser, "employee");
     await page.goto("/requests/new");
-    await page.getByRole("combobox", { name: /Type of service/ }).click();
-    await page.getByRole("option", { name: /Request a consultation/ }).click();
+    await page.getByRole("link", { name: /^Other/ }).click();
     await page.getByRole("button", { name: "Submit request" }).click();
     await expect(page).toHaveURL(/\/requests\/new/);
     await expect(page.getByText(/please/i).first()).toBeVisible();
