@@ -11,7 +11,7 @@ import type { Translate } from "@/lib/i18n";
 import { getI18n } from "@/lib/i18n-server";
 import { PRIORITIES } from "@/lib/labels";
 import { canEditRequest } from "@/lib/permissions";
-import { REQUEST_TYPE_DEFS, isRequestType, validateFields } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, isRequestType, validateFields, withProjectFields } from "@/lib/request-types";
 import { parseStoredFields } from "@/lib/service-types";
 import { safeReturn } from "@/lib/safe-return";
 import { SLA_TIERS, SLA_TIER_DEF, dueDates, slaPatchForStatusChange } from "@/lib/sla";
@@ -298,7 +298,7 @@ export async function saveRequestByAdmin(_prev: ActionState, formData: FormData)
 
   // A request filed under a service type an administrator added keeps that type and is checked against its fields.
   const type = request.serviceType ? request.type : parsed.data.type;
-  const fields = request.serviceType ? parseStoredFields(request.serviceType.fields) : REQUEST_TYPE_DEFS[type].fields;
+  const fields = request.serviceType ? withProjectFields(parseStoredFields(request.serviceType.fields)) : REQUEST_TYPE_DEFS[type].fields;
   const raw: Record<string, string> = {};
   for (const field of fields) raw[field.name] = String(formData.get(`d_${field.name}`) ?? "");
   const details = validateFields(fields, raw, lang);

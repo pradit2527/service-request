@@ -34,7 +34,7 @@ import {
   isWaitingForAssignment,
 } from "@/lib/permissions";
 import { getRequestDetail, listApprovers, listAssignableStaff, listRequestAssigners, listRequestClosers } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS, describeFields } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, describeFields, withProjectFields } from "@/lib/request-types";
 import { parseStoredFields, requestIcon, requestTypeLabel } from "@/lib/service-types";
 import { SLA_TIER_DEF, formatBusinessDuration } from "@/lib/sla";
 import { getSlaCalendar } from "@/lib/sla-calendar";
@@ -62,7 +62,7 @@ export default async function RequestDetailPage({
 
   const staff = isStaff(user);
   // The fields of the built-in type, or of the service type an administrator added.
-  const fields = request.serviceType ? parseStoredFields(request.serviceType.fields) : REQUEST_TYPE_DEFS[request.type].fields;
+  const fields = request.serviceType ? withProjectFields(parseStoredFields(request.serviceType.fields)) : REQUEST_TYPE_DEFS[request.type].fields;
   const detailRows = describeFields(fields, request.details, lang);
   const allowedStatuses = allowedStatusChanges(user, request);
   const commentBox = commentAvailability(user, request);

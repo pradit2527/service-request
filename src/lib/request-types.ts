@@ -240,8 +240,9 @@ export function canFileRequestType(type: RequestType): boolean {
   return !("retired" in category && category.retired);
 }
 
-// The "project / system" pair of a cloud request: a list of the company's systems, and a text box for any other.
-const PROJECT_FIELDS: readonly FieldDef[] = [
+// The "project / system" pair that opens every request form: a list of the company's systems, and a text box
+// for any other. Every built-in type gets it (see REQUEST_TYPE_DEFS) and so does every type an administrator adds.
+export const PROJECT_FIELDS: readonly FieldDef[] = [
   {
     name: "projectName",
     label: l("ชื่อโปรเจ็ค / ระบบ", "ຊື່ໂປຣເຈັກ / ລະບົບ", "Project / system name"),
@@ -259,7 +260,12 @@ const PROJECT_FIELDS: readonly FieldDef[] = [
   },
 ];
 
-export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
+/** The given fields with the project / system pair in front, unless the list already has it. */
+export function withProjectFields(fields: readonly FieldDef[]): FieldDef[] {
+  return fields.some((field) => field.name === "projectName") ? [...fields] : [...PROJECT_FIELDS, ...fields];
+}
+
+const RAW_DEFS: Record<RequestType, RequestTypeDef> = {
   HARDWARE: {
     value: "HARDWARE",
     label: l("ขอเบิก / เพิ่มอุปกรณ์", "ຂໍເບີກ / ເພີ່ມອຸປະກອນ", "Request / add equipment"),
@@ -776,7 +782,6 @@ export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
       "Request creation and setup of an EC2 / Server on AWS for a project or system",
     ),
     fields: [
-      ...PROJECT_FIELDS,
       {
         name: "environment",
         label: l("สภาพแวดล้อม", "ສະພາບແວດລ້ອມ", "Environment"),
@@ -875,7 +880,6 @@ export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
           },
         ],
       },
-      ...PROJECT_FIELDS,
       {
         name: "environment",
         label: l("สภาพแวดล้อม", "ສະພາບແວດລ້ອມ", "Environment"),
@@ -1014,6 +1018,10 @@ export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = {
   ...PEOPLE_DEFS,
   ...AI_DEFS,
 };
+
+export const REQUEST_TYPE_DEFS: Record<RequestType, RequestTypeDef> = Object.fromEntries(
+  Object.entries(RAW_DEFS).map(([type, def]) => [type, { ...def, fields: withProjectFields(def.fields) }]),
+) as unknown as Record<RequestType, RequestTypeDef>;
 
 export function isRequestType(value: unknown): value is RequestType {
   return typeof value === "string" && (REQUEST_TYPES as readonly string[]).includes(value);

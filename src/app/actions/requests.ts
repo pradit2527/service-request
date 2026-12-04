@@ -26,7 +26,7 @@ import {
   isWaitingForAssignment,
 } from "@/lib/permissions";
 import { counterKey, currentYearBangkok, formatRequestNo, todayBangkok } from "@/lib/request-number";
-import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, validateFields } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, validateFields, withProjectFields } from "@/lib/request-types";
 import { parseStoredFields } from "@/lib/service-types";
 import {
   SLA_TIERS,
@@ -145,7 +145,7 @@ export async function createRequest(_prev: ActionState, formData: FormData): Pro
   if (serviceTypeId && !serviceType) {
     return { error: t("ประเภทคำขอนี้ปิดรับแล้ว กรุณาเลือกประเภทอื่น", "ປະເພດຄຳຂໍນີ້ປິດຮັບແລ້ວ ກະລຸນາເລືອກປະເພດອື່ນ", "This request type is no longer offered. Please choose another") };
   }
-  const fields = serviceType ? parseStoredFields(serviceType.fields) : REQUEST_TYPE_DEFS[type].fields;
+  const fields = serviceType ? withProjectFields(parseStoredFields(serviceType.fields)) : REQUEST_TYPE_DEFS[type].fields;
 
   const raw: Record<string, string> = {};
   for (const field of fields) raw[field.name] = String(formData.get(`d_${field.name}`) ?? "");

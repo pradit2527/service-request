@@ -1,14 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { LANGS, type Localized } from "./i18n";
+import { LANGS, type Lang, type Localized } from "./i18n";
 import {
+  PROJECT_FIELDS,
   REQUEST_CATEGORIES,
   REQUEST_TYPES,
   REQUEST_TYPE_DEFS,
   describeDetails,
   isRequestType,
-  validateDetails,
-  visibleFieldNames,
+  validateDetails as validateAllDetails,
+  visibleFieldNames as allVisibleFieldNames,
+  withProjectFields,
+  type RequestType,
 } from "./request-types";
+
+// Every form opens with the project / system pair (its own tests are in request-types.test.ts). The tests here look
+// at each type's own fields, so the pair is filled in on the way in and left out of the results.
+const PROJECT = { projectName: "aps" };
+function validateDetails(type: RequestType, raw: Record<string, string | undefined>, lang: Lang) {
+  const result = validateAllDetails(type, { ...PROJECT, ...raw }, lang);
+  delete result.values.projectName;
+  delete result.values.projectOther;
+  return result;
+}
+function visibleFieldNames(type: RequestType, values: Record<string, string | undefined>) {
+  const names = allVisibleFieldNames(type, { ...PROJECT, ...values });
+  names.delete("projectName");
+  names.delete("projectOther");
+  return names;
+}
+
+describe("the project / system pair", () => {
+  it("opens every form, as a list of the company's systems plus a text box for any other", () => {
+    for (const type of REQUEST_TYPES) {
+      const [first, second] = REQUEST_TYPE_DEFS[type].fields;
+      expect(first.name).toBe("projectName");
+      expect(first.kind).toBe("select");
+      expect(first.options?.map((o) => o.value)).toContain("other");
+      expect(second.name).toBe("projectOther");
+      expect(second.showWhen).toEqual({ field: "projectName", in: ["other"] });
+    }
+  });
+
+  it("asks for the typed name only when the choice is other", () => {
+    expect(allVisibleFieldNames("OTHER", { projectName: "aps" }).has("projectOther")).toBe(false);
+    expect(allVisibleFieldNames("OTHER", { projectName: "other" }).has("projectOther")).toBe(true);
+    expect(validateAllDetails("OTHER", {}, "th").errors.projectName).toBe("กรุณาเลือกชื่อโปรเจ็ค / ระบบ");
+    expect(validateAllDetails("OTHER", { projectName: "other" }, "en").errors.projectOther).toBe("Project / system name (other): please fill in this field");
+    expect(validateAllDetails("OTHER", { projectName: "other", projectOther: "Billing API" }, "lo").errors).toEqual({});
+  });
+
+  it("is added once to a list of fields, in front", () => {
+    const own = [{ name: "x", label: { th: "x", lo: "x", en: "x" }, kind: "text" as const }];
+    const fields = withProjectFields(own);
+    expect(fields.map((f) => f.name)).toEqual(["projectName", "projectOther", "x"]);
+    expect(withProjectFields(fields)).toEqual(fields);
+    expect(PROJECT_FIELDS).toHaveLength(2);
+  });
+});
 
 const THAI = /[฀-๿]/;
 const LAO = /[຀-໿]/;
@@ -163,7 +211,7 @@ describe("validateDetails", () => {
   it("reports every missing required field", () => {
     const { errors } = validateDetails("AWS_SERVER", {}, "th");
     expect(Object.keys(errors).sort()).toEqual(
-      ["awsRegion", "environment", "instanceType", "os", "projectName", "publicAccess", "storageGb"].sort(),
+      ["awsRegion", "environment", "instanceType", "os", "publicAccess", "storageGb"].sort(),
     );
   });
 

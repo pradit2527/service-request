@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { getI18n } from "@/lib/i18n-server";
 import { formatDateTime } from "@/lib/labels";
 import { canEditRequest } from "@/lib/permissions";
+import { withProjectFields } from "@/lib/request-types";
 import { getRequestDetail } from "@/lib/queries";
 import { parseLocalized, parseStoredFields, requestTypeLabel } from "@/lib/service-types";
 
@@ -83,7 +84,7 @@ export default async function EditRequestPage({
         saved={saved}
         serviceType={
           request.serviceType
-            ? { name: t(parseLocalized(request.serviceType.name, request.serviceType.key)), fields: parseStoredFields(request.serviceType.fields) }
+            ? { name: t(parseLocalized(request.serviceType.name, request.serviceType.key)), fields: withProjectFields(parseStoredFields(request.serviceType.fields)) }
             : null
         }
       />

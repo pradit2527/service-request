@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LANGS } from "./i18n";
+import { LANGS, type Lang } from "./i18n";
 import {
   REQUEST_CATEGORIES,
   REQUEST_TYPES,
@@ -7,8 +7,19 @@ import {
   categoryOf,
   describeDetails,
   isRequestType,
-  validateDetails,
+  validateDetails as validateAllDetails,
+  type RequestType,
 } from "./request-types";
+
+// Every form opens with the project / system pair (its own tests are in request-types.test.ts). The tests here look
+// at each type's own fields, so the pair is filled in on the way in and left out of the results.
+const PROJECT = { projectName: "aps" };
+function validateDetails(type: RequestType, raw: Record<string, string | undefined>, lang: Lang) {
+  const result = validateAllDetails(type, { ...PROJECT, ...raw }, lang);
+  delete result.values.projectName;
+  delete result.values.projectOther;
+  return result;
+}
 
 describe("catalog: categories and audiences", () => {
   it("gives every category at least one audience and every type a category", () => {
@@ -80,7 +91,7 @@ describe("new request types", () => {
 
   it("ask for every required field when the form is empty, in every language", () => {
     for (const type of NEW_TYPES) {
-      const required = REQUEST_TYPE_DEFS[type].fields.filter((f) => f.required && !f.showWhen).map((f) => f.name);
+      const required = REQUEST_TYPE_DEFS[type].fields.filter((f) => f.required && !f.showWhen && f.name !== "projectName").map((f) => f.name);
       for (const lang of LANGS) {
         expect(Object.keys(validateDetails(type, {}, lang).errors).sort()).toEqual([...required].sort());
       }

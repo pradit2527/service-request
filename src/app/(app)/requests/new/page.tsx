@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/dal";
 import { getI18n, getT } from "@/lib/i18n-server";
 import { formatDate } from "@/lib/labels";
 import { activeStandIns, getActiveServiceType, listActiveServiceTypes, listApprovers, listRecentRequestKinds } from "@/lib/queries";
-import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, openCategories, type FieldDef, type RequestType } from "@/lib/request-types";
+import { REQUEST_TYPE_DEFS, canFileRequestType, isRequestType, openCategories, withProjectFields, type RequestType } from "@/lib/request-types";
 import { todayBangkok } from "@/lib/request-number";
 import { customIcon, parseLocalized, parseStoredFields } from "@/lib/service-types";
 import { classifyTier, formatFulfillmentRange } from "@/lib/sla";
@@ -169,7 +169,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
 
   const type: RequestType = serviceType ? "OTHER" : (typeParam as RequestType);
   const def = serviceType
-    ? { label: parseLocalized(serviceType.name, serviceType.key), description: parseLocalized(serviceType.description), fields: parseStoredFields(serviceType.fields) as FieldDef[] }
+    ? { label: parseLocalized(serviceType.name, serviceType.key), description: parseLocalized(serviceType.description), fields: withProjectFields(parseStoredFields(serviceType.fields)) }
     : REQUEST_TYPE_DEFS[type];
   // The requester is whoever is signed in, so the approvers are the managers other than themselves.
   const approverList = await listApprovers(user.id);
