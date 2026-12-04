@@ -17,6 +17,7 @@ import { hashPassword, verifyPassword } from "@/lib/password-hash";
 import { notifySecurity } from "@/lib/notify";
 import { createSession, deleteSession, requestDevice, revokeSessions } from "@/lib/session";
 import { departmentField, passwordField, phoneField } from "@/lib/user-fields";
+import { AFTER_LOGIN } from "@/lib/safe-next";
 
 // Role changes and user management live in admin-users.ts; this file is the signed-in user's own profile.
 // These actions use requireSignedInUser(), not requireUser(): someone who must still replace a temporary password
@@ -151,7 +152,7 @@ export async function markNotificationsRead(): Promise<void> {
 export async function setInitialPassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { t } = await getI18n();
   const user = await requireSignedInUser();
-  if (!user.mustChangePassword) redirect("/");
+  if (!user.mustChangePassword) redirect(AFTER_LOGIN);
 
   const confirm = String(formData.get("confirmPassword") ?? "");
   const parsed = passwordField(t).safeParse(String(formData.get("newPassword") ?? ""));
@@ -193,5 +194,5 @@ export async function setInitialPassword(_prev: ActionState, formData: FormData)
   if (!user.sessionId) await createSession(user.id);
   await notifySecurity(user.id, "password_changed", { ...(await requestDevice()), detail: signedOut });
   await flashToast("password_set");
-  redirect("/");
+  redirect(AFTER_LOGIN);
 }

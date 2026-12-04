@@ -8,6 +8,7 @@ import { APP_NAME } from "@/lib/brand";
 import { requireSignedInUser } from "@/lib/dal";
 import { getT } from "@/lib/i18n-server";
 import { cardClass } from "@/lib/ui";
+import { AFTER_LOGIN } from "@/lib/safe-next";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function SetPasswordPage() {
   const user = await requireSignedInUser();
-  if (!user.mustChangePassword) redirect("/");
+  if (!user.mustChangePassword) redirect(AFTER_LOGIN);
   const t = await getT();
 
   return (

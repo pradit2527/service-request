@@ -7,6 +7,7 @@ import {
   BarChart3,
   ClipboardCheck,
   LayoutDashboard,
+  LayoutGrid,
   ListChecks,
   LogOut,
   Menu,
@@ -92,6 +93,18 @@ function SidebarContent({
         </p>
         <p className="mt-0.5 text-xs text-slate-400">{t(APP_TAGLINE)}</p>
       </Link>
+
+      {/* Back to the portal, where the other systems are. */}
+      <div className="relative -mt-1 mb-3 text-center">
+        <Link
+          href="/portal"
+          onClick={onNavigate}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-slate-400 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white"
+        >
+          <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
+          {t("สลับระบบ", "ສະຫຼັບລະບົບ", "Switch system")}
+        </Link>
+      </div>
 
       <div className="relative px-4">
         <Link

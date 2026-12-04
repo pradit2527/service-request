@@ -9,7 +9,7 @@ import { getI18n } from "@/lib/i18n-server";
 import { attemptsLeftMessage, lockedMessage } from "@/lib/login-messages";
 import { afterFailedLogin, attemptsLeftToShow, isLocked, lockMinutesLeft, tempPasswordState } from "@/lib/login-rules";
 import { hashPassword, verifyPassword } from "@/lib/password-hash";
-import { safeNext } from "@/lib/safe-next";
+import { AFTER_LOGIN, safeNext } from "@/lib/safe-next";
 import { getSecurityPolicy } from "@/lib/security-policy-store";
 import { getCurrentUser } from "@/lib/dal";
 import { flashToast } from "@/lib/flash";
@@ -126,5 +126,5 @@ export async function devLogin(formData: FormData) {
   if (!user) redirect("/login?error=inactive");
 
   await createSession(user.id);
-  redirect("/");
+  redirect(AFTER_LOGIN);
 }

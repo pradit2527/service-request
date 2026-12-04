@@ -8,19 +8,19 @@ describe("safeNext", () => {
   });
 
   it("falls back to the home page for empty values", () => {
-    expect(safeNext(undefined)).toBe("/");
-    expect(safeNext(null)).toBe("/");
-    expect(safeNext("")).toBe("/");
+    expect(safeNext(undefined)).toBe("/portal");
+    expect(safeNext(null)).toBe("/portal");
+    expect(safeNext("")).toBe("/portal");
   });
 
   it("rejects absolute and protocol-relative URLs", () => {
-    expect(safeNext("https://evil.example")).toBe("/");
-    expect(safeNext("//evil.example")).toBe("/");
-    expect(safeNext("/\\evil.example")).toBe("/");
-    expect(safeNext("javascript:alert(1)")).toBe("/");
+    expect(safeNext("https://evil.example")).toBe("/portal");
+    expect(safeNext("//evil.example")).toBe("/portal");
+    expect(safeNext("/\\evil.example")).toBe("/portal");
+    expect(safeNext("javascript:alert(1)")).toBe("/portal");
   });
 
   it("rejects header-injection characters", () => {
-    expect(safeNext("/ok\r\nSet-Cookie: x=1")).toBe("/");
+    expect(safeNext("/ok\r\nSet-Cookie: x=1")).toBe("/portal");
   });
 });
